@@ -111,7 +111,8 @@ const COND_OPTS: [WeighCond, string][] = [['normal', 'Lo normal'], ['ayunas', 'E
 /**
  * Pesaje en el gimnasio, antes de entrenar: siempre en las mismas condiciones (misma báscula, misma hora
  * aproximada, ropa parecida). No hace falta ayunas: lo que cuenta es que sea comparable y la media semanal.
- * Solo aparece si hoy no hay pesaje y no lo has omitido.
+ * Sale como ventana emergente al abrir el entreno, solo si hoy no hay pesaje y no lo has omitido.
+ * Cerrarla cuenta como «Hoy no» para que no vuelva a salir ese día.
  */
 function WeighInPrompt() {
   const today = dayKey()
@@ -125,55 +126,57 @@ function WeighInPrompt() {
       return false
     }
   })
+  const skip = () => {
+    try {
+      localStorage.setItem(SKIP_KEY, today)
+    } catch {
+      /* ignorar */
+    }
+    setSkipped(true)
+  }
   if (weighed === undefined || weighed > 0 || skipped) return null
   const value = Number(kg.replace(',', '.'))
   const valid = value >= 25 && value <= 300
 
   return (
-    <form
-      className="block"
-      style={{ gap: 8 }}
-      onSubmit={async (e) => {
-        e.preventDefault()
-        if (!valid) return
-        await db.bodyweights.add({ date: Date.now(), kg: value, ...(cond !== 'normal' && { cond }) })
-        navigator.vibrate?.(15)
-      }}
-    >
-      <div className="row between">
-        <b>Peso de hoy</b>
-        <button
-          type="button"
-          className="btn quiet sm"
-          onClick={() => {
-            try {
-              localStorage.setItem(SKIP_KEY, today)
-            } catch {
-              /* ignorar */
-            }
-            setSkipped(true)
-          }}
-        >
-          Hoy no
-        </button>
-      </div>
-      <div className="row" role="radiogroup" aria-label="Cómo vienes">
-        {COND_OPTS.map(([v, label]) => (
-          <button key={v} type="button" role="radio" aria-checked={cond === v} className={`btn sm grow ${cond === v ? 'ink' : 'quiet'}`} onClick={() => setCond(v)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="row">
-        <input className="field grow num" inputMode="decimal" placeholder="kg en la báscula del gimnasio" value={kg} onChange={(e) => setKg(e.target.value)} aria-label="Peso de hoy en kg" />
-        <button className="btn ink" disabled={!valid}>Guardar</button>
-      </div>
-      <span className="small muted">
-        {cond === 'normal'
-          ? 'Lo normal: después de clase, antes de entrenar, en la báscula del gimnasio. Solo estos cuentan para la media y el ritmo.'
-          : 'Se guarda como referencia, pero no cuenta para la media ni el ritmo: en ayunas o recién comido el peso cambia 0,5-2 kg.'}
-      </span>
-    </form>
+    <Sheet title="¿Te pesas hoy?" onClose={skip} fit>
+      <form
+        style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (!valid) return
+          await db.bodyweights.add({ date: Date.now(), kg: value, ...(cond !== 'normal' && { cond }) })
+          navigator.vibrate?.(15)
+        }}
+      >
+        <span className="small muted">¿Cómo vienes?</span>
+        <div className="row" role="radiogroup" aria-label="Cómo vienes">
+          {COND_OPTS.map(([v, label]) => (
+            <button key={v} type="button" role="radio" aria-checked={cond === v} className={`btn grow ${cond === v ? 'ink' : 'quiet'}`} onClick={() => setCond(v)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <input
+          className="field num"
+          inputMode="decimal"
+          placeholder="kg en la báscula del gimnasio"
+          value={kg}
+          onChange={(e) => setKg(e.target.value)}
+          aria-label="Peso de hoy en kg"
+          autoFocus
+        />
+        <span className="small muted">
+          {cond === 'normal'
+            ? 'Lo normal: después de clase, antes de entrenar, en la báscula del gimnasio. Solo estos cuentan para la media y el ritmo.'
+            : 'Se guarda como referencia, pero no cuenta para la media ni el ritmo: en ayunas o recién comido el peso cambia 0,5-2 kg.'}
+        </span>
+        <div className="row">
+          <button type="button" className="btn quiet grow" onClick={skip}>Hoy no</button>
+          <button className="btn ink grow" disabled={!valid}>Guardar</button>
+        </div>
+      </form>
+    </Sheet>
   )
 }
 
