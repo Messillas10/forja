@@ -44,7 +44,7 @@ export function HistoryList() {
       {data.length === 0 && (
         <div className="empty">
           <p>Aquí aparecerá cada entreno que termines, con sus series y récords.</p>
-          <Link to="/" className="btn primary">Empezar a entrenar</Link>
+          <Link to="/fuerza" className="btn primary">Empezar a entrenar</Link>
         </div>
       )}
       {[...months].map(([month, items]) => (

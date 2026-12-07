@@ -51,7 +51,7 @@ export default function RoutineEditor() {
     const data = { name: name.trim() || 'Rutina sin nombre', exercises: items }
     if (isNew) await db.routines.add({ ...data, createdAt: Date.now() })
     else await db.routines.update(Number(id), data)
-    navigate('/')
+    navigate('/fuerza')
   }
 
   const totalSets = items.reduce((a, e) => a + e.sets, 0)
@@ -111,7 +111,7 @@ export default function RoutineEditor() {
           onClick={async () => {
             if (confirm('¿Borrar esta rutina? Tu historial no se borra.')) {
               await db.routines.delete(Number(id))
-              navigate('/')
+              navigate('/fuerza')
             }
           }}
         >

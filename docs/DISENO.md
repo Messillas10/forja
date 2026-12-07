@@ -138,3 +138,20 @@ Inspirado en el gimnasio: tiza de magnesio, discos de hierro y números estampad
   - áreas táctiles de 44 px o más;
   - etiquetas `aria` en las filas de series;
   - tema automático, claro u oscuro (Herramientas → Apariencia).
+
+## 9. Forja todo en uno (2026-12-07)
+
+Forja pasa de registrar solo fuerza a ser la app central del atleta híbrido. El sueño se apunta a mano: una PWA no puede grabarlo.
+
+- **Pestañas:** Hoy · Fuerza · Cardio · Comida · Progreso. Herramientas está en el icono de ajustes de Hoy, y Historial y Ejercicios dentro de Fuerza.
+- **Hoy** reúne en un solo sitio el entreno, el cardio, las casillas de movilidad y creatina, la comida frente al objetivo, el sueño (horas y calidad de 1 a 5) y los últimos 7 días.
+- **Comida:**
+  - Alimentos básicos: 175 de la tabla USDA FoodData Central SR Legacy (2018, dominio público), traducidos, con valores por 100 g y porciones caseras sacadas de su `food_portion`. Están en `src/data/foods.ts`, que se genera por script: no se editan los valores a mano.
+  - Envasados: Open Food Facts por código de barras (`BarcodeDetector`, o el código escrito a mano).
+  - Alimentos propios: se crean copiando la etiqueta, por 100 g o por ración, y la app avisa si las kcal no cuadran con los macros (Atwater 4/4/9).
+  - Recetas: suman los ingredientes. Admiten el peso del plato terminado y el número de raciones.
+  - Cada entrada guarda una copia de sus valores, así que editar un alimento no cambia lo que ya se apuntó.
+- **Objetivos por tipo de día** (descanso, fuerza, cardio, doble): se come más los días de más carga, sobre todo carbohidratos (Thomas, Erdman y Burke, 2016). El tipo de día se deduce de lo que hay registrado ese día y también se puede elegir a mano. Los valores de partida (2740 kcal, 100 g P, 380 g C, 91 g G en día de fuerza) son provisionales hasta ajustar el perfil.
+- **Cardio:** se apunta a mano o se importa un GPX. Calcula el ritmo, el porcentaje de minutos suaves (RPE < 7) y las mejores marcas estimadas con Riegel (1981).
+- **Tu IA** (`/ia`): genera `forja-ia-AAAA-MM-DD.md` con todos los datos y las instrucciones para la IA dentro. Se comparte a la app de Claude (o se copia y se abre claude.ai), así que no cuesta nada ni necesita servidor. Más adelante se podría usar la API de Claude dentro de la app.
+- **Copia de seguridad** versión 2, con las tablas nuevas. Las copias antiguas se siguen pudiendo restaurar.

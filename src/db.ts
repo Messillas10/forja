@@ -1,6 +1,8 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { SEED_EXERCISES } from './data/exercises'
-import type { BodyWeight, Exercise, Routine, Workout, WorkoutExerciseMeta, WorkoutSet } from './types'
+import type {
+  Activity, BodyWeight, CustomFood, DayCheck, Exercise, FoodEntry, Recipe, Routine, Setting, Workout, WorkoutExerciseMeta, WorkoutSet,
+} from './types'
 
 export const db = new Dexie('forja') as Dexie & {
   exercises: EntityTable<Exercise, 'id'>
@@ -9,6 +11,12 @@ export const db = new Dexie('forja') as Dexie & {
   routines: EntityTable<Routine, 'id'>
   workoutExercises: EntityTable<WorkoutExerciseMeta, 'id'>
   bodyweights: EntityTable<BodyWeight, 'id'>
+  foods: EntityTable<CustomFood, 'id'>
+  recipes: EntityTable<Recipe, 'id'>
+  entries: EntityTable<FoodEntry, 'id'>
+  checks: EntityTable<DayCheck, 'id'>
+  activities: EntityTable<Activity, 'id'>
+  settings: EntityTable<Setting, 'key'>
 }
 
 db.version(1).stores({
@@ -21,6 +29,15 @@ db.version(1).stores({
 
 db.version(2).stores({
   bodyweights: '++id, date',
+})
+
+db.version(3).stores({
+  foods: 'id, name, barcode',
+  recipes: '++id, name',
+  entries: '++id, day, [day+meal], foodId',
+  checks: 'id, day',
+  activities: '++id, startedAt',
+  settings: 'key',
 })
 
 db.on('populate', (tx) => {
@@ -121,7 +138,7 @@ export async function deleteWorkout(workoutId: number) {
 export async function exportAll() {
   return {
     app: 'forja',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     exercises: await db.exercises.filter((e) => !!e.custom).toArray(),
     workouts: await db.workouts.toArray(),
@@ -129,18 +146,41 @@ export async function exportAll() {
     routines: await db.routines.toArray(),
     workoutExercises: await db.workoutExercises.toArray(),
     bodyweights: await db.bodyweights.toArray(),
+    foods: await db.foods.toArray(),
+    recipes: await db.recipes.toArray(),
+    entries: await db.entries.toArray(),
+    checks: await db.checks.toArray(),
+    activities: await db.activities.toArray(),
+    settings: await db.settings.toArray(),
   }
 }
 
-export async function importAll(data: Omit<Awaited<ReturnType<typeof exportAll>>, 'bodyweights'> & { bodyweights?: BodyWeight[] }) {
+type Backup = Awaited<ReturnType<typeof exportAll>>
+const OPTIONAL = ['bodyweights', 'foods', 'recipes', 'entries', 'checks', 'activities', 'settings'] as const
+type Optional = (typeof OPTIONAL)[number]
+
+/** Restaura una copia. Las copias antiguas no traen alimentación ni cardio: esas tablas quedan vacías. */
+export async function importAll(data: Omit<Backup, Optional> & Partial<Pick<Backup, Optional>>) {
   if (data.app !== 'forja') throw new Error('El archivo no es una copia de Forja')
-  await db.transaction('rw', [db.exercises, db.workouts, db.sets, db.routines, db.workoutExercises, db.bodyweights], async () => {
-    await Promise.all([db.workouts.clear(), db.sets.clear(), db.routines.clear(), db.workoutExercises.clear(), db.bodyweights.clear()])
+  const tables = [db.exercises, db.workouts, db.sets, db.routines, db.workoutExercises, ...OPTIONAL.map((k) => db[k])]
+  await db.transaction('rw', tables, async () => {
+    await Promise.all([db.workouts.clear(), db.sets.clear(), db.routines.clear(), db.workoutExercises.clear(), ...OPTIONAL.map((k) => db[k].clear())])
     await db.exercises.bulkPut(data.exercises)
     await db.workouts.bulkAdd(data.workouts)
     await db.sets.bulkAdd(data.sets)
     await db.routines.bulkAdd(data.routines)
     await db.workoutExercises.bulkAdd(data.workoutExercises)
     await db.bodyweights.bulkAdd(data.bodyweights ?? [])
+    await db.foods.bulkAdd(data.foods ?? [])
+    await db.recipes.bulkAdd(data.recipes ?? [])
+    await db.entries.bulkAdd(data.entries ?? [])
+    await db.checks.bulkAdd(data.checks ?? [])
+    await db.activities.bulkAdd(data.activities ?? [])
+    await db.settings.bulkAdd(data.settings ?? [])
   })
 }
+
+export async function getSetting<T>(key: string, fallback: T): Promise<T> {
+  return ((await db.settings.get(key))?.value as T | undefined) ?? fallback
+}
+export const setSetting = (key: string, value: unknown) => db.settings.put({ key, value })

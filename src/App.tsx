@@ -5,24 +5,29 @@ import { ExpToast } from './components/game'
 import { RestBar } from './components/ui'
 import { syncSeedExercises } from './db'
 import ActiveWorkout from './pages/ActiveWorkout'
+import Ai from './pages/Ai'
+import Cardio from './pages/Cardio'
 import Character from './pages/Character'
 import Coach, { ImportRoutines } from './pages/Coach'
 import { ExerciseDetail, ExerciseList } from './pages/Exercises'
 import { HistoryList, WorkoutDetail } from './pages/History'
+import Food, { FoodAdd, Recipes } from './pages/Food'
 import Home from './pages/Home'
 import Progress from './pages/Progress'
+import RecipeEditor from './pages/RecipeEditor'
 import RoutineEditor from './pages/RoutineEditor'
+import Today from './pages/Today'
 import Tools from './pages/Tools'
 
 const TABS: { to: string; label: string; icon: IconName }[] = [
-  { to: '/', label: 'Entrenar', icon: 'train' },
-  { to: '/historial', label: 'Historial', icon: 'history' },
-  { to: '/ejercicios', label: 'Ejercicios', icon: 'exercises' },
+  { to: '/', label: 'Hoy', icon: 'today' },
+  { to: '/fuerza', label: 'Fuerza', icon: 'train' },
+  { to: '/cardio', label: 'Cardio', icon: 'run' },
+  { to: '/comida', label: 'Comida', icon: 'food' },
   { to: '/progreso', label: 'Progreso', icon: 'progress' },
-  { to: '/herramientas', label: 'Herramientas', icon: 'tools' },
 ]
 
-const NO_TABS = ['/entreno', '/importar']
+const NO_TABS = ['/entreno', '/importar', '/comida/anadir', '/comida/receta/']
 
 function Shell() {
   const { pathname } = useLocation()
@@ -33,7 +38,15 @@ function Shell() {
   return (
     <div className={tabs ? 'with-tabs' : undefined}>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Today />} />
+        <Route path="/fuerza" element={<Home />} />
+        <Route path="/cardio" element={<Cardio />} />
+        <Route path="/comida" element={<Food />} />
+        <Route path="/comida/dia/:day" element={<Food />} />
+        <Route path="/comida/anadir/:day/:meal" element={<FoodAdd />} />
+        <Route path="/comida/recetas" element={<Recipes />} />
+        <Route path="/comida/receta/:id" element={<RecipeEditor />} />
+        <Route path="/ia" element={<Ai />} />
         <Route path="/entreno" element={<ActiveWorkout />} />
         <Route path="/rutinas/:id" element={<RoutineEditor />} />
         <Route path="/historial" element={<HistoryList />} />

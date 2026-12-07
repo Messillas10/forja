@@ -133,7 +133,7 @@ export function ImportRoutines() {
         else await db.routines.add({ ...clean, createdAt: Date.now() })
       }
     })
-    navigate('/', { replace: true })
+    navigate('/fuerza', { replace: true })
   }
 
   if (error) return <div className="page"><TopBar back="/" /><div className="empty"><h1 className="display title">Enlace no válido</h1><p>{error}</p></div></div>

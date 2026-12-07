@@ -36,7 +36,7 @@ export default function ActiveWorkout() {
         <div className="empty">
           <h1 className="display title">Sin entreno en curso</h1>
           <p>Empieza uno desde la pantalla de inicio.</p>
-          <button className="btn primary" onClick={() => navigate('/')}>Ir a inicio</button>
+          <button className="btn primary" onClick={() => navigate('/fuerza')}>Ir a inicio</button>
         </div>
       </div>
     )
@@ -68,7 +68,7 @@ export default function ActiveWorkout() {
             if (confirm('¿Descartar este entreno? Se borrarán todas sus series.')) {
               restTimer.stop()
               await deleteWorkout(workout.id!)
-              navigate('/')
+              navigate('/fuerza')
             }
           }}
         >
@@ -201,7 +201,7 @@ function WorkoutHeader({ workout, volume, setsDone, setsTotal, onFinish }: { wor
   return (
     <header className="wk-head">
       <div className="row">
-        <button className="icon-btn" style={{ marginLeft: -10 }} onClick={() => navigate('/')} aria-label="Salir sin terminar (el entreno sigue en curso)"><Icon name="back" /></button>
+        <button className="icon-btn" style={{ marginLeft: -10 }} onClick={() => navigate('/fuerza')} aria-label="Salir sin terminar (el entreno sigue en curso)"><Icon name="back" /></button>
         <input className="wk-name grow" value={workout.name} onChange={(e) => db.workouts.update(workout.id!, { name: e.target.value })} aria-label="Nombre del entreno" />
         <button className="btn done sm" onClick={onFinish}>Terminar</button>
       </div>

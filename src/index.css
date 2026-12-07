@@ -392,3 +392,38 @@ svg.chev { width: 18px; height: 18px; color: var(--steel); flex-shrink: 0; }
 .rules summary::after { content: '+'; color: var(--steel); font-weight: 600; }
 .rules[open] summary::after { content: '−'; }
 .rules summary::-webkit-details-marker { display: none; }
+
+/* ───────── Hoy, Comida y Cardio ───────── */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.day-nav { display: flex; align-items: center; justify-content: space-between; margin: -12px -8px 0; }
+.kcal-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.kcal-big { display: block; font-size: 3rem; line-height: 1; }
+.macro { display: flex; flex-direction: column; gap: 5px; }
+.macro .num { font-size: 1rem; }
+.macro.strong .small { font-weight: 700; }
+.track { height: 8px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: 4px; background: var(--ink); transition: width 200ms ease; }
+.macro.strong .track i { background: var(--ember); }
+.track i.over { background: var(--warn); }
+.food-name { font-weight: 600; line-height: 1.25; }
+.food-row .chev { color: var(--ember); }
+.macro-text { font-stretch: 90%; font-variant-numeric: tabular-nums; }
+.macro-text .mp { font-weight: 700; color: var(--ink); }
+.big-input { font-size: 1.75rem; min-height: 60px; }
+.scan-video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-lg); background: var(--sunken); }
+.ai-card {
+  display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: var(--r-lg);
+  background: var(--ink); color: var(--bg);
+}
+.ai-card svg { width: 26px; height: 26px; flex-shrink: 0; color: var(--ember); }
+.ai-card .chev { width: 18px; height: 18px; color: inherit; opacity: 0.6; }
+.today-what { font-weight: 650; }
+.tick { width: 28px; height: 28px; border-radius: 50%; background: var(--done); color: var(--done-ink); display: inline-flex; align-items: center; justify-content: center; }
+.tick svg { width: 18px; height: 18px; }
+.check-box { width: 24px; height: 24px; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--rule); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin: 0 -1px; }
+.check-box.on { background: var(--done); box-shadow: none; color: var(--done-ink); }
+.check-box svg { width: 16px !important; height: 16px !important; }
+.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.preview { white-space: pre-wrap; font-size: 0.75rem; color: var(--steel); font-family: inherit; font-stretch: 85%; overflow-wrap: anywhere; }
+a.block { color: inherit; }

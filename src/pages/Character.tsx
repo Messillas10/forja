@@ -12,7 +12,7 @@ export default function Character() {
   const unlocked = g.feats.filter((f) => f.at)
   return (
     <div className="page">
-      <TopBar title="Ficha de personaje" back="/" />
+      <TopBar title="Ficha de personaje" back="/fuerza" />
 
       <section className="char-card" aria-label="Nivel">
         <div className="char-top">

@@ -132,16 +132,26 @@ export default function Home() {
         )}
       </section>
 
-      <Link to="/entrenador" className="list" aria-label="Entrenador">
-        <div className="list-row">
+      <div className="list">
+        <Link to="/historial" className="list-row">
+          <Icon name="history" />
+          <div className="grow" style={{ fontWeight: 650 }}>Historial</div>
+          <Icon name="chev" className="chev" />
+        </Link>
+        <Link to="/ejercicios" className="list-row">
+          <Icon name="exercises" />
+          <div className="grow" style={{ fontWeight: 650 }}>Ejercicios</div>
+          <Icon name="chev" className="chev" />
+        </Link>
+        <Link to="/entrenador" className="list-row">
           <Icon name="coach" />
           <div className="grow">
             <div style={{ fontWeight: 650 }}>Entrenador</div>
             <div className="tiny muted">Envía tu semana o importa rutinas nuevas</div>
           </div>
           <Icon name="chev" className="chev" />
-        </div>
-      </Link>
+        </Link>
+      </div>
     </div>
   )
 }
