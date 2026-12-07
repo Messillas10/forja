@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { AmountSheet, CreateFoodSheet, FoodSearch, useFoodCatalog } from '../components/food'
+import { AmountSheet, CreateFoodSheet, FoodSearch, MarketSearch, useFoodCatalog } from '../components/food'
 import { Icon } from '../components/icons'
 import { Figure, Sheet, TopBar } from '../components/ui'
 import { db } from '../db'
@@ -104,7 +104,8 @@ export default function RecipeEditor() {
       {picking && (
         <Sheet title="Añadir ingrediente" onClose={() => setPicking(false)}>
           <button className="btn outline" onClick={() => setCreating(true)}><Icon name="plus" />Crear alimento</button>
-          <FoodSearch autoFocus lists={[{ key: 'todo', label: 'Todo', items: [...cat.custom, ...cat.base] }]} onPick={(f) => { setPicking(false); setPicked({ food: f }) }} />
+          <FoodSearch autoFocus lists={[{ key: 'todo', label: 'Todo', items: [...cat.custom, ...cat.base] }]} onPick={(f) => { setPicking(false); setPicked({ food: f }) }}
+            extra={(q) => <MarketSearch q={q} onPick={(f) => { setPicking(false); setPicked({ food: f }) }} />} />
         </Sheet>
       )}
       {creating && <CreateFoodSheet onClose={() => setCreating(false)} onSaved={(f) => { setCreating(false); setPicking(false); setPicked({ food: { ...f, kind: f.source } }) }} />}

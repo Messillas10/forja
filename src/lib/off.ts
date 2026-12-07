@@ -44,3 +44,49 @@ export async function lookupBarcode(code: string): Promise<CustomFood | null> {
 export const hasNativeScanner = () => typeof window !== 'undefined' && 'BarcodeDetector' in window
 /** ¿Hay cámara a la que pedir permiso? */
 export const canScan = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+
+export type OffCountry = 'spain' | 'czech-republic'
+export const OFF_COUNTRIES: { key: OffCountry; label: string; langs: string }[] = [
+  { key: 'spain', label: 'España', langs: 'es' },
+  { key: 'czech-republic', label: 'Chequia', langs: 'cs,en' },
+]
+
+interface OffHit {
+  code: string
+  product_name?: string
+  product_name_es?: string
+  product_name_cs?: string
+  brands?: string[] | string
+  serving_quantity?: number | string
+  nutriments?: Record<string, number | undefined>
+}
+
+const cleanBrand = (b: OffHit['brands']) => (Array.isArray(b) ? b[0] : b?.split(',')[0])?.replace(/^xx:/, '').trim()
+
+/**
+ * Busca productos por nombre en Open Food Facts, solo los vendidos en un país (buscador search.openfoodfacts.org).
+ * Descarta los que no traen calorías. Se llama al pulsar un botón, no con cada tecla (OFF pide no saturar su API).
+ */
+export async function searchProducts(q: string, country: OffCountry): Promise<CustomFood[]> {
+  const c = OFF_COUNTRIES.find((x) => x.key === country)!
+  const query = `${q.replace(/["\\:]/g, ' ').trim()} countries:"en:${country}"`
+  const fields = 'code,product_name,product_name_es,product_name_cs,brands,serving_quantity,nutriments'
+  const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&langs=${c.langs}&page_size=40&fields=${fields}`
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`Open Food Facts respondió ${r.status}`)
+  const j = (await r.json()) as { hits?: OffHit[] }
+  return (j.hits ?? [])
+    .map((h): CustomFood | null => {
+      const n = h.nutriments ?? {}
+      const kcal = n['energy-kcal_100g'] ?? (n['energy-kj_100g'] != null ? n['energy-kj_100g']! / 4.184 : undefined)
+      const name = (country === 'spain' ? h.product_name_es : h.product_name_cs) || h.product_name
+      if (kcal == null || !name || !h.code) return null
+      const brand = cleanBrand(h.brands)
+      return {
+        id: `off-${h.code}`, name: brand ? `${name} · ${brand}` : name, group: 'otros', source: 'off', barcode: h.code, createdAt: Date.now(),
+        kcal: Math.round(kcal), p: n.proteins_100g ?? 0, c: n.carbohydrates_100g ?? 0, f: n.fat_100g ?? 0,
+        servingG: num(h.serving_quantity),
+      }
+    })
+    .filter((x): x is CustomFood => !!x)
+}

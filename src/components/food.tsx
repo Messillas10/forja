@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { db } from '../db'
-import { canScan, hasNativeScanner, lookupBarcode } from '../lib/off'
+import { canScan, hasNativeScanner, lookupBarcode, OFF_COUNTRIES, searchProducts, type OffCountry } from '../lib/off'
 import {
   atwater, BASE_LOGGABLE, fmt, fmt1, fromCustom, GROUP_LABEL, recipeAsFood, scale, searchFoods, type Loggable, type Macros,
 } from '../lib/nutrition'
@@ -272,11 +272,13 @@ export function ScanSheet({ onClose, onFound, onUnknown }: { onClose: () => void
 }
 
 /** Lista con buscador sobre el catálogo. */
-export function FoodSearch({ lists, onPick, recent, autoFocus }: {
+export function FoodSearch({ lists, onPick, recent, autoFocus, extra }: {
   lists: { key: string; label: string; items: Loggable[] }[]
   onPick: (f: Loggable) => void
   recent?: { food: Loggable; g: number }[]
   autoFocus?: boolean
+  /** Lo que va debajo de los resultados (p. ej. buscar en supermercados), con el texto buscado. */
+  extra?: (q: string) => ReactNode
 }) {
   const [q, setQ] = useState('')
   const [tab, setTab] = useState(lists[0].key)
@@ -302,8 +304,77 @@ export function FoodSearch({ lists, onPick, recent, autoFocus }: {
       )}
       <div className="list">
         {results.map((f) => <FoodRow key={f.id} f={f} onPick={onPick} />)}
-        {!results.length && <p className="small muted" style={{ padding: 16 }}>{q ? 'Nada con ese nombre. Créalo o escanéalo.' : 'Aún no hay nada aquí.'}</p>}
+        {!results.length && <p className="small muted" style={{ padding: 16 }}>{q ? 'Nada con ese nombre en tu lista. Búscalo en el supermercado, créalo o escanéalo.' : 'Aún no hay nada aquí.'}</p>}
       </div>
+      {extra?.(q)}
     </>
+  )
+}
+
+const COUNTRY_KEY = 'forja.offCountry'
+const readCountry = (): OffCountry => {
+  try {
+    return (localStorage.getItem(COUNTRY_KEY) as OffCountry) || 'czech-republic'
+  } catch {
+    return 'czech-republic'
+  }
+}
+
+/** Productos de supermercado de España o Chequia (Open Food Facts), buscados por nombre. */
+export function MarketSearch({ q, onPick }: { q: string; onPick: (f: Loggable) => void }) {
+  const [country, setCountry] = useState<OffCountry>(readCountry)
+  const [state, setState] = useState<{ q: string; country: OffCountry; items: CustomFood[] } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const term = q.trim()
+  if (term.length < 3) return null
+  const fresh = state && state.q === term && state.country === country
+
+  async function run(c = country) {
+    setBusy(true)
+    setErr('')
+    try {
+      setState({ q: term, country: c, items: await searchProducts(term, c) })
+    } catch {
+      setErr('Sin conexión con Open Food Facts. Prueba luego o créalo a mano.')
+    }
+    setBusy(false)
+  }
+  function pickCountry(c: OffCountry) {
+    setCountry(c)
+    try {
+      localStorage.setItem(COUNTRY_KEY, c)
+    } catch { /* ignorar */ }
+    if (state) run(c)
+  }
+  async function pick(f: CustomFood) {
+    await db.foods.put(f) // se queda en «Míos» para la próxima vez
+    onPick({ ...f, kind: 'off', portions: f.servingG ? [{ label: `1 ración (${fmt(f.servingG)} g)`, g: f.servingG }] : undefined })
+  }
+
+  return (
+    <section className="section">
+      <div className="section-head">
+        <h2 className="h2">Supermercado</h2>
+        <div className="row">
+          {OFF_COUNTRIES.map((c) => (
+            <button key={c.key} className={`chip${country === c.key ? ' on' : ''}`} aria-pressed={country === c.key} onClick={() => pickCountry(c.key)}>{c.label}</button>
+          ))}
+        </div>
+      </div>
+      {!fresh && (
+        <button className="btn outline block-w" disabled={busy} onClick={() => run()}>
+          {busy ? 'Buscando…' : `Buscar «${term}» en ${OFF_COUNTRIES.find((c) => c.key === country)!.label}`}
+        </button>
+      )}
+      {err && <p className="small" style={{ color: 'var(--danger)' }}>{err}</p>}
+      {fresh && (
+        <div className="list">
+          {state.items.map((f) => <FoodRow key={f.id} f={{ ...f, kind: 'off' }} onPick={() => pick(f)} />)}
+          {!state.items.length && <p className="small muted" style={{ padding: 16 }}>Nada en {OFF_COUNTRIES.find((c) => c.key === country)!.label}. Prueba otra palabra (en checo: «tvaroh», «kuřecí»…) o escanéalo.</p>}
+        </div>
+      )}
+      {fresh && <p className="tiny muted">Datos de Open Food Facts, rellenados por gente: compara con la etiqueta si algo no cuadra.</p>}
+    </section>
   )
 }

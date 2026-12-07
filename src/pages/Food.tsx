@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { AmountSheet, CreateFoodSheet, FoodSearch, MacroBar, MacroText, ScanSheet, useFoodCatalog } from '../components/food'
+import { AmountSheet, CreateFoodSheet, FoodSearch, MacroBar, MacroText, MarketSearch, ScanSheet, useFoodCatalog } from '../components/food'
 import { Icon } from '../components/icons'
 import { cap, Sheet, TopBar } from '../components/ui'
 import { db, setSetting } from '../db'
@@ -211,9 +211,9 @@ export function FoodAdd() {
         <button className="btn outline grow" onClick={() => setCreating({})}><Icon name="plus" />Crear alimento</button>
       </div>
       <div className="section">
-        <FoodSearch lists={lists} recent={recentFoods} onPick={setPicked} />
+        <FoodSearch lists={lists} recent={recentFoods} onPick={setPicked} extra={(q) => <MarketSearch q={q} onPick={setPicked} />} />
       </div>
-      <p className="tiny muted">Básicos: USDA FoodData Central (valores por 100 g). Envasados: Open Food Facts.</p>
+      <p className="tiny muted">Básicos: USDA FoodData Central (valores por 100 g). Supermercado y envasados: Open Food Facts.</p>
 
       {picked && (
         <AmountSheet food={picked} initialG={recentFoods.find((r) => r.food.id === picked.id)?.g} onClose={() => setPicked(null)}
