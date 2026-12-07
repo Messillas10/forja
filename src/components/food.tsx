@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../db'
-import { canScan, lookupBarcode } from '../lib/off'
+import { canScan, hasNativeScanner, lookupBarcode } from '../lib/off'
 import {
   atwater, BASE_LOGGABLE, fmt, fmt1, fromCustom, GROUP_LABEL, recipeAsFood, scale, searchFoods, type Loggable, type Macros,
 } from '../lib/nutrition'
@@ -180,7 +180,7 @@ interface Detector { detect(src: CanvasImageSource): Promise<{ rawValue: string 
 export function ScanSheet({ onClose, onFound, onUnknown }: { onClose: () => void; onFound: (f: CustomFood) => void; onUnknown: (code: string) => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [code, setCode] = useState('')
-  const [msg, setMsg] = useState(canScan() ? 'Apunta al código de barras.' : 'Este navegador no lee códigos con la cámara: escríbelo.')
+  const [msg, setMsg] = useState(canScan() ? 'Apunta al código de barras.' : 'No hay cámara disponible: escribe el número de debajo de las barras.')
   const busy = useRef(false)
 
   async function resolve(c: string) {
@@ -203,31 +203,57 @@ export function ScanSheet({ onClose, onFound, onUnknown }: { onClose: () => void
   }
 
   useEffect(() => {
-    if (!canScan()) return
-    let stream: MediaStream | undefined
-    let raf = 0
+    if (!canScan() || !video.current) return
     let stop = false
-    const Det = (window as unknown as { BarcodeDetector: new (o: object) => Detector }).BarcodeDetector
-    const det = new Det({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] })
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(async (s) => {
-      stream = s
-      if (stop || !video.current) return s.getTracks().forEach((t) => t.stop())
-      video.current.srcObject = s
-      await video.current.play()
-      const tick = async () => {
-        if (stop || !video.current) return
-        try {
-          const found = await det.detect(video.current)
-          if (found[0]?.rawValue) return resolve(found[0].rawValue)
-        } catch { /* fotograma no listo */ }
-        raf = window.setTimeout(tick, 250)
+    let cleanup = () => {}
+    const el = video.current
+    const constraints = { video: { facingMode: 'environment' } }
+    const fail = () => !stop && setMsg('No hay permiso para la cámara. Escribe el número de debajo de las barras.')
+
+    if (hasNativeScanner()) {
+      // Lector nativo (Chrome en Android): rápido y sin descargar nada.
+      const Det = (window as unknown as { BarcodeDetector: new (o: object) => Detector }).BarcodeDetector
+      const det = new Det({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] })
+      let timer = 0
+      let stream: MediaStream | undefined
+      navigator.mediaDevices.getUserMedia(constraints).then(async (s) => {
+        stream = s
+        if (stop) return s.getTracks().forEach((t) => t.stop())
+        el.srcObject = s
+        await el.play()
+        const tick = async () => {
+          if (stop) return
+          try {
+            const found = await det.detect(el)
+            if (found[0]?.rawValue) return resolve(found[0].rawValue)
+          } catch { /* fotograma no listo */ }
+          timer = window.setTimeout(tick, 250)
+        }
+        tick()
+      }).catch(fail)
+      cleanup = () => {
+        clearTimeout(timer)
+        stream?.getTracks().forEach((t) => t.stop())
       }
-      tick()
-    }).catch(() => setMsg('No hay permiso para la cámara. Escribe el código.'))
+    } else {
+      // Resto de navegadores (Firefox, Brave…): ZXing, que se carga solo al abrir el escáner.
+      let controls: { stop(): void } | undefined
+      import('@zxing/browser').then(async ({ BrowserMultiFormatOneDReader }) => {
+        if (stop) return
+        const reader = new BrowserMultiFormatOneDReader()
+        controls = await reader.decodeFromConstraints(constraints, el, (result) => {
+          if (result) {
+            controls?.stop()
+            resolve(result.getText())
+          }
+        })
+        if (stop) controls.stop()
+      }).catch(fail)
+      cleanup = () => controls?.stop()
+    }
     return () => {
       stop = true
-      clearTimeout(raf)
-      stream?.getTracks().forEach((t) => t.stop())
+      cleanup()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

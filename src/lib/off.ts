@@ -40,5 +40,7 @@ export async function lookupBarcode(code: string): Promise<CustomFood | null> {
   }
 }
 
-/** ¿El navegador sabe leer códigos de barras con la cámara? (Chrome en Android, sí.) */
-export const canScan = () => typeof window !== 'undefined' && 'BarcodeDetector' in window
+/** Lector nativo del navegador (Chrome en Android). Si no está, se usa ZXing. */
+export const hasNativeScanner = () => typeof window !== 'undefined' && 'BarcodeDetector' in window
+/** ¿Hay cámara a la que pedir permiso? */
+export const canScan = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
