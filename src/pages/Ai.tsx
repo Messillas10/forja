@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Icon } from '../components/icons'
 import { TopBar } from '../components/ui'
-import { db } from '../db'
+import { db, getSetting, setSetting } from '../db'
 import { buildAiSummary } from '../lib/aiSummary'
+import { decodeText } from '../lib/routineShare'
 
 const Q_KEY = 'forja.aiQuestion'
 const read = () => {
@@ -36,10 +37,11 @@ export default function Ai() {
       localStorage.setItem(Q_KEY, q)
     } catch { /* ignorar */ }
   }, [q])
-  const version = useLiveQuery(async () => [db.entries, db.sets, db.activities, db.checks, db.bodyweights, db.workouts].map((t) => t.name).join() + (await Promise.all([db.entries.count(), db.sets.count(), db.activities.count(), db.checks.count(), db.bodyweights.count()])).join('-'))
+  const plan = useLiveQuery(() => getSetting<string>('plan', ''))
+  const version = useLiveQuery(async () => (await Promise.all([db.entries.count(), db.sets.count(), db.activities.count(), db.checks.count(), db.bodyweights.count()])).join('-'))
   useEffect(() => {
     buildAiSummary(days, q).then(setText)
-  }, [days, q, version])
+  }, [days, q, version, plan])
 
   const fileName = `forja-ia-${new Date().toISOString().slice(0, 10)}.md`
   async function share() {
@@ -96,6 +98,8 @@ export default function Ai() {
         </ol>
       </section>
 
+      <PlanEditor plan={plan ?? ''} />
+
       <details>
         <summary className="small">Ver lo que se envía</summary>
         <pre className="preview">{text}</pre>
@@ -111,6 +115,53 @@ export default function Ai() {
           <Icon name="chev" className="chev" />
         </div>
       </Link>
+    </div>
+  )
+}
+
+/** El plan acordado con el entrenador: la IA lo lee siempre. Llega por enlace o QR desde el PC, o se escribe aquí. */
+function PlanEditor({ plan }: { plan: string }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const text = draft ?? plan
+  return (
+    <section className="block">
+      <div className="row between">
+        <h2 className="h2">Tu plan</h2>
+        <span className="small muted">{plan.trim() ? 'La IA lo lee siempre' : 'Vacío'}</span>
+      </div>
+      <p className="small muted">Lo acordado con tu entrenador (días, reglas, objetivos). Sin él, la IA te da consejos genéricos. Lo normal es importarlo con el enlace o el QR que genera el PC.</p>
+      <textarea className="field" rows={draft != null ? 12 : 4} style={{ color: 'var(--ink)', fontSize: '0.875rem' }} value={text}
+        onChange={(e) => setDraft(e.target.value)} placeholder="Fase 1: lun A, mar carrera suave, mié B, jue C, fútbol el finde. ≥72 h entre pierna y fútbol…" />
+      {draft != null && draft !== plan && (
+        <div className="row">
+          <button className="btn ink grow" onClick={async () => { await setSetting('plan', draft); setDraft(null) }}>Guardar plan</button>
+          <button className="btn outline" onClick={() => setDraft(null)}>Descartar</button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Abre un enlace /plan/<código> del entrenador y guarda el plan tras revisarlo. */
+export function ImportPlan() {
+  const { code } = useParams()
+  const navigate = useNavigate()
+  const [text, setText] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    decodeText(code ?? '').then(setText).catch(() => setError('Este enlace no es válido o está cortado. Genera uno nuevo en el PC.'))
+  }, [code])
+  if (error) return <div className="page"><TopBar back="/" /><div className="empty"><h1 className="display title">Enlace no válido</h1><p>{error}</p></div></div>
+  if (text == null) return null
+  return (
+    <div className="page" style={{ paddingTop: 8, paddingBottom: 'calc(40px + var(--safe-b))' }}>
+      <div>
+        <TopBar back="/" />
+        <h1 className="display title">Plan nuevo</h1>
+        <p className="small muted" style={{ marginTop: 6 }}>Revísalo. Sustituye al plan que tenga ahora tu IA.</p>
+      </div>
+      <pre className="preview" style={{ color: 'var(--ink)', fontSize: '0.875rem' }}>{text}</pre>
+      <button className="btn primary lg block-w" onClick={async () => { await setSetting('plan', text); navigate('/ia', { replace: true }) }}>Guardar plan</button>
     </div>
   )
 }

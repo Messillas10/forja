@@ -16,19 +16,22 @@ Eres el entrenador personal del atleta que te pasa este archivo. Es un atleta h�
 - Basa todo en estos datos. Si un dato no está, dilo; no lo inventes. Un día «sin apuntar» no es un día sin comer.
 - Convierte la teoría en acciones: kg × reps, gramos de proteína, qué comer hoy con lo que le queda.
 - Si citas un estudio, que sea real y dilo con autor y año; si no estás seguro, no cites.
+- Si abajo hay un apartado «Mi plan», ese plan manda: ajusta dentro de él y propón cambiarlo solo si los datos lo justifican (y di por qué).
+- Si algo del plan no aparece en los datos (un partido, una carrera), pregunta si se hizo y no se apuntó antes de concluir que no existe.
 - No eres médico: ante dolor, lesión o síntomas raros, recomienda consultar a un profesional.`
 
 export async function buildAiSummary(days = 14, notes = ''): Promise<string> {
   const now = Date.now()
   const today = dayKey(now)
   const from = shiftDay(today, -(days - 1))
-  const [entries, activities, checks, weights, workouts, goals] = await Promise.all([
+  const [entries, activities, checks, weights, workouts, goals, plan] = await Promise.all([
     db.entries.where('day').between(shiftDay(today, -55), today, true, true).toArray(),
     db.activities.where('startedAt').above(now - 56 * DAY).toArray(),
     db.checks.toArray(),
     db.bodyweights.toArray(),
     db.workouts.filter((w) => !!w.endedAt).toArray(),
     getSetting<unknown>('goals', null).then(normalizeGoals),
+    getSetting<string>('plan', ''),
   ])
   const byDay = new Map<string, FoodEntry[]>()
   for (const e of entries) byDay.set(e.day, [...(byDay.get(e.day) ?? []), e])
@@ -43,6 +46,12 @@ export async function buildAiSummary(days = 14, notes = ''): Promise<string> {
   out.push('')
   out.push(INSTRUCCIONES)
   out.push('')
+  if (plan.trim()) {
+    out.push('## Mi plan (lo acordado con mi entrenador; manda sobre lo genérico)')
+    // El título del plan sobra y sus apartados bajan de nivel para no confundirse con los del resumen.
+    out.push(plan.trim().replace(/^# .*\n+/, '').replace(/^#+ /gm, '### '))
+    out.push('')
+  }
   out.push('## Lo que quiero comentar')
   out.push(notes.trim() || '(nada)')
   out.push('')

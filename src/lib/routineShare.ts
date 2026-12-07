@@ -59,3 +59,13 @@ export async function decodeRoutines(code: string): Promise<Pick<Routine, 'name'
     ),
   }))
 }
+
+/** Texto libre (p. ej. el plan del entrenador) por enlace, con el mismo formato: deflate-raw → base64url. */
+export async function encodeText(text: string): Promise<string> {
+  return b64url.encode(await pipe(new TextEncoder().encode(text), new CompressionStream('deflate-raw')))
+}
+
+export async function decodeText(code: string): Promise<string> {
+  const clean = decodeURIComponent(code.trim().split('/plan/').pop()!.split(/[?\s]/)[0])
+  return new TextDecoder().decode(await pipe(b64url.decode(clean), new DecompressionStream('deflate-raw')))
+}

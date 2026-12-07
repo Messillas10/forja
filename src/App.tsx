@@ -5,7 +5,7 @@ import { ExpToast } from './components/game'
 import { RestBar } from './components/ui'
 import { syncSeedExercises } from './db'
 import ActiveWorkout from './pages/ActiveWorkout'
-import Ai from './pages/Ai'
+import Ai, { ImportPlan } from './pages/Ai'
 import Cardio from './pages/Cardio'
 import Character from './pages/Character'
 import Coach, { ImportRoutines } from './pages/Coach'
@@ -27,7 +27,7 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/progreso', label: 'Progreso', icon: 'progress' },
 ]
 
-const NO_TABS = ['/entreno', '/importar', '/comida/anadir', '/comida/receta/']
+const NO_TABS = ['/entreno', '/importar', '/plan/', '/comida/anadir', '/comida/receta/']
 
 function Shell() {
   const { pathname } = useLocation()
@@ -47,6 +47,7 @@ function Shell() {
         <Route path="/comida/recetas" element={<Recipes />} />
         <Route path="/comida/receta/:id" element={<RecipeEditor />} />
         <Route path="/ia" element={<Ai />} />
+        <Route path="/plan/:code" element={<ImportPlan />} />
         <Route path="/entreno" element={<ActiveWorkout />} />
         <Route path="/rutinas/:id" element={<RoutineEditor />} />
         <Route path="/historial" element={<HistoryList />} />
