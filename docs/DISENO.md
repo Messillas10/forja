@@ -145,6 +145,8 @@ Forja pasa de registrar solo fuerza a ser la app central del atleta híbrido. El
 
 - **Pestañas:** Hoy · Fuerza · Cardio · Comida · Progreso. Herramientas está en el icono de ajustes de Hoy, y Historial y Ejercicios dentro de Fuerza.
 - **Hoy** reúne en un solo sitio el entreno, el cardio, las casillas de movilidad y creatina, la comida frente al objetivo, el sueño (horas y calidad de 1 a 5) y los últimos 7 días.
+  Desde el 2026-12-07: arriba, **lo siguiente** en grande (la rutina que toca, con «Empezar»), y debajo el día como línea temporal
+  (descanso → creatina → fuerza → cardio → comida → movilidad). Ver `DESIGN.md`. El tema por defecto pasa a ser grafito (oscuro).
 - **Comida:**
   - Alimentos básicos: 175 de la tabla USDA FoodData Central SR Legacy (2018, dominio público), traducidos, con valores por 100 g y porciones caseras sacadas de su `food_portion`. Están en `src/data/foods.ts`, que se genera por script: no se editan los valores a mano.
   - Envasados: Open Food Facts por código de barras (`BarcodeDetector`, o el código escrito a mano).

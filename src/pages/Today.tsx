@@ -1,20 +1,24 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { MacroBar } from '../components/food'
-import { Icon } from '../components/icons'
+import { Icon, type IconName } from '../components/icons'
 import { cap } from '../components/ui'
-import { db, getActiveWorkout } from '../db'
+import { db, getActiveWorkout, startWorkout } from '../db'
 import { ACTIVITY, fmtMin } from '../lib/cardio'
 import { loadDayContext, toggleCheck } from '../lib/day'
 import { DAY_TYPE_LABEL, dayKey, fmt, fmt1, shiftDay, sum } from '../lib/nutrition'
+import { nextRoutine } from '../lib/routines'
 
 const SLEEP_H = [5, 6, 6.5, 7, 7.5, 8, 8.5, 9]
 
-/** Pantalla de inicio: el día entero en una columna. */
+/** Pantalla de inicio: lo siguiente que toca, en grande, y el día entero como una línea temporal. */
 export default function Today() {
   const day = dayKey()
+  const navigate = useNavigate()
+  const [editSleep, setEditSleep] = useState(false)
   const data = useLiveQuery(async () => {
-    const [ctx, entries, checks, active, lastWeight, weekActs, weekGym, weekChecks] = await Promise.all([
+    const [ctx, entries, checks, active, lastWeight, weekActs, weekGym, weekChecks, routines, workouts] = await Promise.all([
       loadDayContext(day),
       db.entries.where('day').equals(day).toArray(),
       db.checks.where('day').equals(day).toArray(),
@@ -23,33 +27,141 @@ export default function Today() {
       db.activities.where('startedAt').above(Date.now() - 7 * 86400000).count(),
       db.workouts.where('startedAt').above(Date.now() - 7 * 86400000).filter((w) => !!w.endedAt).count(),
       db.checks.where('day').between(shiftDay(day, -6), day, true, true).filter((c) => c.key === 'movilidad').count(),
+      db.routines.toArray(),
+      db.workouts.toArray(),
     ])
-    return { ctx, entries, checks: new Map(checks.map((c) => [c.key, c])), active, lastWeight, weekActs, weekGym, weekChecks }
+    return {
+      ctx, entries, checks: new Map(checks.map((c) => [c.key, c])), active, lastWeight, weekActs, weekGym, weekChecks,
+      next: nextRoutine(routines, workouts),
+    }
   }, [day])
-  if (!data) return null
+
+  const date = cap(new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }))
+
+  // Mientras abre la base de datos se ve la estructura, nunca una pantalla en blanco.
+  if (!data) {
+    return (
+      <div className="page" aria-busy="true">
+        <header className="today-head">
+          <p className="muted small">{date}</p>
+          <h1 className="display title">Hoy</h1>
+        </header>
+        <div className="next skeleton" />
+        <p className="muted small">Cargando tu día…</p>
+      </div>
+    )
+  }
+
   const { ctx, entries, checks } = data
   const t = sum(entries)
   const has = (k: string) => checks.has(k)
   const sleep = checks.get('sueno')?.value as number | undefined
   const quality = checks.get('sueno_calidad')?.value as number | undefined
-  const hour = new Date().getHours()
-  const hello = hour < 6 ? 'Buenas noches' : hour < 13 ? 'Buenos días' : hour < 21 ? 'Buenas tardes' : 'Buenas noches'
+  const gymDone = ctx.workouts.filter((w) => w.endedAt)
+  const proteinLeft = Math.max(0, ctx.goal.p - t.p)
 
   async function setSleep(key: 'sueno' | 'sueno_calidad', value: number) {
     const id = `${day}:${key}`
     if (checks.get(key)?.value === value) await db.checks.delete(id)
     else await db.checks.put({ id, day, key, value, at: Date.now() })
   }
+  async function start() {
+    await startWorkout(data!.next)
+    navigate('/entreno')
+  }
+
+  // Lo siguiente: un único bloque con el color de «actúa ahora».
+  let next: ReactNode
+  if (data.active) {
+    next = (
+      <section className="next" aria-labelledby="next-h">
+        <p className="next-kicker">Entreno en curso</p>
+        <h2 id="next-h" className="display next-name">{data.active.name}</h2>
+        <Link to="/entreno" className="btn primary lg block-w"><Icon name="play" />Continuar entreno</Link>
+      </section>
+    )
+  } else if (!gymDone.length && data.next && !(ctx.manual && ctx.type === 'descanso')) {
+    next = (
+      <section className="next" aria-labelledby="next-h">
+        <p className="next-kicker">Te toca</p>
+        <h2 id="next-h" className="display next-name">{data.next.name}</h2>
+        <p className="next-meta">{data.next.exercises.length} ejercicios</p>
+        <button className="btn primary lg block-w" onClick={start}><Icon name="play" />Empezar</button>
+      </section>
+    )
+  } else if (!gymDone.length && data.next) {
+    next = (
+      <section className="next calm" aria-labelledby="next-h">
+        <p className="next-kicker">Día de descanso</p>
+        <h2 id="next-h" className="display next-name">Recupera</h2>
+        <p className="next-meta">La próxima sesión es {data.next.name}. Si al final entrenas, empieza desde aquí.</p>
+        <button className="btn outline block-w" onClick={start}><Icon name="play" />Empezar {data.next.name}</button>
+      </section>
+    )
+  } else if (gymDone.length) {
+    next = (
+      <section className="next calm" aria-labelledby="next-h">
+        <p className="next-kicker">Entreno hecho: {gymDone.map((w) => w.name).join(', ')}</p>
+        <h2 id="next-h" className="display next-name">{proteinLeft > 0 ? <>Faltan <span className="num">{fmt(proteinLeft)}</span> g de proteína</> : 'Día completo'}</h2>
+        <Link to="/comida" className="btn outline block-w">{proteinLeft > 0 ? 'Apuntar comida' : 'Ver la comida de hoy'}</Link>
+      </section>
+    )
+  } else {
+    next = (
+      <section className="next" aria-labelledby="next-h">
+        <p className="next-kicker">Para empezar</p>
+        <h2 id="next-h" className="display next-name">Crea tu primera rutina</h2>
+        <Link to="/rutinas/nueva" className="btn primary lg block-w">Crear rutina</Link>
+      </section>
+    )
+  }
 
   return (
     <div className="page">
-      <div className="section-head">
-        <div>
-          <p className="muted small">{cap(new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
-          <h1 className="display title">{hello}</h1>
+      <header className="today-head">
+        <div className="row between">
+          <p className="muted small">{date}</p>
+          <Link to="/herramientas" className="icon-btn" aria-label="Herramientas y ajustes"><Icon name="tools" /></Link>
         </div>
-        <Link to="/herramientas" className="icon-btn" aria-label="Herramientas y ajustes"><Icon name="tools" /></Link>
-      </div>
+        <div className="row between">
+          <h1 className="display title">Hoy</h1>
+          {(ctx.manual || ctx.workouts.length > 0 || ctx.acts.length > 0) && <span className="tag">Día de {DAY_TYPE_LABEL[ctx.type].toLowerCase()}</span>}
+        </div>
+      </header>
+
+      {next}
+
+      <section className="section" aria-labelledby="day-h">
+        <h2 id="day-h" className="h2">Tu día</h2>
+        <ol className="timeline">
+          <Step icon="moon" done={sleep != null} title="Descanso" detail={sleep != null ? `${sleep.toLocaleString('es')}${sleep === 9 ? '+' : ''} h${quality ? `, calidad ${quality} de 5` : ''}` : 'Anoche: apunta cuánto dormiste'}
+            action={sleep != null && quality != null && !editSleep ? <button className="btn quiet sm" onClick={() => setEditSleep(true)}>Cambiar</button> : undefined}>
+            {(sleep == null || quality == null || editSleep) && (
+              <div className="stack">
+                <div className="chips" role="group" aria-label="Horas dormidas">
+                  {SLEEP_H.map((h) => <button key={h} className={`chip${sleep === h ? ' on' : ''}`} aria-pressed={sleep === h} onClick={() => setSleep('sueno', h)}>{h.toLocaleString('es')}{h === 9 ? '+' : ''} h</button>)}
+                </div>
+                <div className="chips" role="group" aria-label="Cómo has descansado, de 1 (fatal) a 5 (genial)">
+                  {[1, 2, 3, 4, 5].map((q) => <button key={q} className={`chip${quality === q ? ' on' : ''}`} aria-pressed={quality === q} onClick={() => { setSleep('sueno_calidad', q); setEditSleep(false) }}>{q}{q === 1 ? ' fatal' : q === 5 ? ' genial' : ''}</button>)}
+                </div>
+              </div>
+            )}
+            {sleep != null && sleep < 7 && <p className="small warn-text">Menos de 7 h: hoy prioriza recuperar (siesta corta, acostarte antes) antes que meter más carga.</p>}
+          </Step>
+          <Step icon="pill" done={has('creatina')} title="Creatina" detail="4 g" onToggle={() => toggleCheck(day, 'creatina')} />
+          <Step icon="train" done={gymDone.length > 0} title="Fuerza" to="/fuerza"
+            detail={data.active ? `En curso: ${data.active.name}` : gymDone.map((w) => `Hecho: ${w.name}`).join(', ') || (data.next ? `Toca ${data.next.name}` : 'Sin entreno hoy')} />
+          <Step icon="run" done={ctx.acts.length > 0} title="Cardio" to="/cardio"
+            detail={ctx.acts.map((a) => `${ACTIVITY[a.type].label} ${fmtMin(a.minutes)}${a.km ? `, ${fmt1(a.km)} km` : ''}`).join(', ') || 'Nada apuntado'} />
+          <Step icon="food" done={ctx.goal.p > 0 && t.p >= ctx.goal.p} title="Comida" to="/comida"
+            detail={entries.length ? `${fmt(t.kcal)} de ${fmt(ctx.goal.kcal)} kcal` : 'Apunta tu primera comida'}>
+            <Link to="/comida" className="macros-link" aria-label="Ver y añadir comida">
+              <MacroBar label="Proteína" value={t.p} goal={ctx.goal.p} strong />
+            </Link>
+          </Step>
+          <Step icon="stretch" done={has('movilidad')} title="Movilidad" detail="10–15 minutos" onToggle={() => toggleCheck(day, 'movilidad')} last />
+        </ol>
+      </section>
 
       <Link to="/ia" className="ai-card">
         <Icon name="spark" />
@@ -60,86 +172,47 @@ export default function Today() {
         <Icon name="chev" className="chev" />
       </Link>
 
-      <section className="section">
-        <div className="section-head">
-          <h2 className="h2">Hoy</h2>
-          <span className="tag">Día de {DAY_TYPE_LABEL[ctx.type].toLowerCase()}</span>
-        </div>
-        <div className="list today-list">
-          <Link to="/fuerza" className="list-row">
-            <Icon name="train" />
-            <div className="grow">
-              <div className="today-what">Fuerza</div>
-              <div className="tiny muted">
-                {data.active ? `En curso: ${data.active.name}` : ctx.workouts.filter((w) => w.endedAt).map((w) => `Hecho: ${w.name}`).join(', ') || 'Sin entreno hoy'}
-              </div>
-            </div>
-            {ctx.workouts.some((w) => w.endedAt) && <span className="tick" aria-label="Hecho"><Icon name="check" /></span>}
-          </Link>
-          <Link to="/cardio" className="list-row">
-            <Icon name="run" />
-            <div className="grow">
-              <div className="today-what">Cardio</div>
-              <div className="tiny muted">{ctx.acts.map((a) => `${ACTIVITY[a.type].label} ${fmtMin(a.minutes)}${a.km ? `, ${fmt1(a.km)} km` : ''}`).join(' · ') || 'Nada apuntado'}</div>
-            </div>
-            {ctx.acts.length > 0 && <span className="tick" aria-label="Hecho"><Icon name="check" /></span>}
-          </Link>
-          <CheckRow label="Movilidad" hint="10–15 minutos" on={has('movilidad')} onToggle={() => toggleCheck(day, 'movilidad')} />
-          <CheckRow label="Creatina" hint="4 g" on={has('creatina')} onToggle={() => toggleCheck(day, 'creatina')} />
-        </div>
-      </section>
-
-      <Link to="/comida" className="block" aria-label="Comida de hoy">
-        <div className="row between">
-          <h2 className="h2">Comida</h2>
-          <span className="small muted">{fmt(t.kcal)} / {fmt(ctx.goal.kcal)} kcal</span>
-        </div>
-        <MacroBar label="Proteína" value={t.p} goal={ctx.goal.p} strong />
-        <MacroBar label="Calorías" value={t.kcal} goal={ctx.goal.kcal} unit="kcal" />
-        <span className="small" style={{ color: 'var(--ember)', fontWeight: 650 }}>{entries.length ? 'Ver y añadir' : 'Apunta tu primera comida'}</span>
-      </Link>
-
-      <section className="block">
-        <div className="row between">
-          <h2 className="h2">Descanso</h2>
-          <span className="small muted">Anoche</span>
-        </div>
-        <div className="stack tiny muted">
-          Horas dormidas
-          <div className="chips">
-            {SLEEP_H.map((h) => <button key={h} className={`chip${sleep === h ? ' on' : ''}`} onClick={() => setSleep('sueno', h)}>{h.toLocaleString('es')}{h === 9 ? '+' : ''}</button>)}
-          </div>
-        </div>
-        <div className="stack tiny muted">
-          Cómo has descansado (1 fatal · 5 genial)
-          <div className="chips">
-            {[1, 2, 3, 4, 5].map((q) => <button key={q} className={`chip${quality === q ? ' on' : ''}`} onClick={() => setSleep('sueno_calidad', q)}>{q}</button>)}
-          </div>
-        </div>
-        {sleep != null && sleep < 7 && <p className="small" style={{ color: 'var(--warn)' }}>Menos de 7 h: hoy prioriza recuperar (siesta corta, acostarte antes) antes que meter más carga.</p>}
-      </section>
-
-      <section className="section">
-        <h2 className="h2">Últimos 7 días</h2>
+      <section className="section" aria-labelledby="week-h">
+        <h2 id="week-h" className="h2">Últimos 7 días</h2>
         <div className="figures">
-          <div className="figure"><b>{data.weekGym}</b><span>fuerza</span></div>
-          <div className="figure"><b>{data.weekActs}</b><span>cardio</span></div>
-          <div className="figure"><b>{data.weekChecks}/7</b><span>movilidad</span></div>
-          <div className="figure"><b>{data.lastWeight ? fmt1(data.lastWeight.kg) : '—'}</b><span>kg (último)</span></div>
+          <div className="figure"><b>{data.weekGym}</b><span>{data.weekGym === 1 ? 'sesión' : 'sesiones'} de fuerza</span></div>
+          <div className="figure"><b>{data.weekActs}</b><span>de cardio</span></div>
+          <div className="figure"><b>{data.weekChecks}<small>/7</small></b><span>días de movilidad</span></div>
+          <div className="figure"><b>{data.lastWeight ? fmt1(data.lastWeight.kg) : '—'}{data.lastWeight && <small> kg</small>}</b><span>último peso</span></div>
         </div>
       </section>
     </div>
   )
 }
 
-function CheckRow({ label, hint, on, onToggle }: { label: string; hint: string; on: boolean; onToggle: () => void }) {
+/** Un paso de la línea temporal. Con `to` lleva a su sección; con `onToggle` es una casilla. */
+function Step({ icon, title, detail, done, to, onToggle, action, last, children }: {
+  icon: IconName; title: string; detail: string; done: boolean; to?: string; onToggle?: () => void
+  action?: ReactNode; last?: boolean; children?: ReactNode
+}) {
+  const head = (
+    <>
+      <span className="step-icon" aria-hidden="true"><Icon name={icon} /></span>
+      <span className="grow">
+        <span className="today-what">{title}</span>
+        <span className="tiny muted step-detail">{detail}</span>
+      </span>
+      {to && <Icon name="chev" className="chev" />}
+    </>
+  )
   return (
-    <button className="list-row" onClick={onToggle} aria-pressed={on}>
-      <span className={`check-box${on ? ' on' : ''}`} aria-hidden="true">{on && <Icon name="check" />}</span>
-      <div className="grow">
-        <div className="today-what">{label}</div>
-        <div className="tiny muted">{hint}</div>
+    <li className={`step${done ? ' done' : ''}${last ? ' last' : ''}`}>
+      <span className="node" aria-hidden="true">{done && <Icon name="check" />}</span>
+      <div className="step-body">
+        {onToggle ? (
+          <button className="step-head" onClick={onToggle} aria-pressed={done}>{head}</button>
+        ) : to ? (
+          <Link to={to} className="step-head">{head}<span className="sr-only">{done ? ' (hecho)' : ''}</span></Link>
+        ) : (
+          <div className="step-head">{head}{action}</div>
+        )}
+        {children}
       </div>
-    </button>
+    </li>
   )
 }

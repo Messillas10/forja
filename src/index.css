@@ -414,7 +414,7 @@ svg.chev { width: 18px; height: 18px; color: var(--steel); flex-shrink: 0; }
 .scan-video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-lg); background: var(--sunken); }
 .ai-card {
   display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: var(--r-lg);
-  background: var(--ink); color: var(--bg);
+  background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule);
 }
 .ai-card svg { width: 26px; height: 26px; flex-shrink: 0; color: var(--ember); }
 .ai-card .chev { width: 18px; height: 18px; color: inherit; opacity: 0.6; }
@@ -427,3 +427,53 @@ svg.chev { width: 18px; height: 18px; color: var(--steel); flex-shrink: 0; }
 .steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
 .preview { white-space: pre-wrap; font-size: 0.75rem; color: var(--steel); font-family: inherit; font-stretch: 85%; overflow-wrap: anywhere; }
 a.block { color: inherit; }
+
+/* ───────── Hoy: lo siguiente + línea temporal (2026-12-07, ver DESIGN.md) ───────── */
+.today-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: -8px; }
+.today-head .row:first-child { margin-right: -10px; }
+.today-head .title { font-size: 2.5rem; }
+
+/* El único bloque con el color de «actúa ahora»: lo siguiente que toca. */
+.next {
+  display: flex; flex-direction: column; gap: 10px; padding: 20px 18px 18px; border-radius: var(--r-lg);
+  background: var(--surface); box-shadow: inset 4px 0 0 var(--ember);
+}
+.next.calm { box-shadow: inset 4px 0 0 var(--rule); }
+.next-kicker { font-weight: 700; font-size: 0.875rem; color: var(--ember); margin: 0; }
+.next.calm .next-kicker { color: var(--steel); }
+.next-name { font-size: clamp(2rem, 10vw, 3rem); margin: 0 0 4px; overflow-wrap: anywhere; text-wrap: balance; }
+.next-name .num { font-stretch: 75%; }
+.next-meta { margin: -6px 0 4px; color: var(--steel); font-size: 0.9375rem; }
+.next.skeleton { min-height: 168px; background: var(--surface); box-shadow: inset 4px 0 0 var(--rule); }
+
+.timeline { list-style: none; margin: 0; padding: 0; }
+.step { display: grid; grid-template-columns: 28px 1fr; column-gap: 14px; position: relative; }
+.step:not(.last)::before { content: ''; position: absolute; left: 13px; top: 40px; bottom: -6px; border-left: 2px solid var(--rule); }
+.step.done:not(.last)::before { border-left-color: var(--done); }
+.node {
+  width: 28px; height: 28px; margin-top: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--rule); background: var(--bg);
+  display: inline-flex; align-items: center; justify-content: center; position: relative; z-index: 1;
+}
+.step.done .node { background: var(--done); box-shadow: none; color: var(--done-ink); }
+.node svg { width: 16px; height: 16px; }
+.step-body { min-width: 0; padding-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+.step-head {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; width: 100%; padding: 6px 0; border: 0; background: none;
+  color: inherit; text-align: left; font: inherit; border-radius: var(--r-md);
+}
+.step-head .step-icon { color: var(--steel); display: inline-flex; }
+.step-head .step-icon svg { width: 22px; height: 22px; }
+.step-head .today-what, .step-head .step-detail { display: block; }
+.step-head .chev { width: 18px; height: 18px; color: var(--steel); }
+.step.done .today-what { color: var(--steel); }
+.step-head:active { background: var(--sunken); }
+.macros-link { display: block; color: inherit; padding: 2px 0 6px; }
+.warn-text { color: var(--warn); margin: 0; }
+.figure b small { font-size: 1rem; font-weight: 650; color: var(--steel); }
+@media (hover: hover) {
+  .step-head:hover .today-what { text-decoration: underline; text-underline-offset: 3px; }
+  .next .btn.primary:hover { filter: brightness(1.08); }
+}
+.step-body .chips { margin: 0 -16px 0 0; padding: 0 16px 2px 0; }
+/* Sin retraso de doble toque en botones y enlaces (móvil). */
+button, a, .chip { touch-action: manipulation; }

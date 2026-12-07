@@ -4,9 +4,10 @@ const KEY = 'forja.theme'
 export function getTheme(): ThemePref {
   try {
     const v = localStorage.getItem(KEY)
-    return v === 'light' || v === 'dark' ? v : 'system'
+    // Sin preferencia guardada: grafito (oscuro). «Automático» sigue al sistema si se elige en Herramientas.
+    return v === 'light' || v === 'dark' || v === 'system' ? v : 'dark'
   } catch {
-    return 'system'
+    return 'dark'
   }
 }
 
