@@ -138,11 +138,5 @@ export function dayDate(day: string) {
 /** Kcal a partir de macros (Atwater 4/4/9), para comprobar etiquetas. */
 export const atwater = (p: number, c: number, f: number) => 4 * p + 4 * c + 9 * f
 
-/** Raciones de fruta y verdura del día: cada 80 g cuenta una (criterio OMS/NHS «5 al día»). */
-export function fiveADay(entries: FoodEntry[]) {
-  const g = entries.filter((e) => e.group === 'fruta' || e.group === 'verdura').reduce((a, e) => a + e.g, 0)
-  return Math.floor(g / 80)
-}
-
 export const fmt = (n: number) => Math.round(n).toLocaleString('es')
 export const fmt1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString('es')

@@ -162,7 +162,7 @@ export function CreateFoodSheet({ onClose, onSaved, initial }: { onClose: () => 
       </div>
       {mismatch && <p className="small" style={{ color: 'var(--warn)' }}>Con esos macros salen unas {fmt(check)} kcal por 100 g. Revisa que no falte ningún número.</p>}
       <div className="stack tiny muted">
-        Tipo (fruta y verdura cuentan para las 5 al día)
+        Tipo
         <div className="chips">
           {GROUPS.map((gk) => (
             <button key={gk} className={`chip${group === gk ? ' on' : ''}`} onClick={() => setGroup(gk)}>{GROUP_LABEL[gk]}</button>

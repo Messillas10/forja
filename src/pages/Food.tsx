@@ -6,8 +6,9 @@ import { Icon } from '../components/icons'
 import { cap, Sheet, TopBar } from '../components/ui'
 import { db, setSetting } from '../db'
 import { loadDayContext, setDayType } from '../lib/day'
+import { MACRO_EXAMPLES, MACRO_NAME, missing, planMeals, sessionsOf, type MainMeal, type MealTarget } from '../lib/mealPlan'
 import {
-  DAY_TYPE_LABEL, DAY_TYPES, dayDate, dayKey, entryFor, fiveADay, fmt, MEAL_LABEL, MEALS, resolveFood, shiftDay, sum, type Loggable,
+  DAY_TYPE_LABEL, DAY_TYPES, dayDate, dayKey, entryFor, fmt, MEAL_LABEL, MEALS, resolveFood, shiftDay, sum, type Loggable,
 } from '../lib/nutrition'
 import type { CustomFood, DayGoal, DayType, FoodEntry, Meal, NutritionGoals } from '../types'
 
@@ -40,6 +41,8 @@ export default function Food() {
   const t = sum(entries)
   const goal = ctx.goal
   const left = goal.kcal - t.kcal
+  const sessions = sessionsOf(ctx.workouts, ctx.acts)
+  const targets = planMeals(goal, entries, sessions)
   const go = (d: string) => navigate(d === dayKey() ? '/comida' : `/comida/dia/${d}`, { replace: true })
   const editFood = editing ? resolveFood(editing.foodId, data.custom, data.recipes) ?? snapshotFood(editing) : null
 
@@ -71,8 +74,7 @@ export default function Food() {
         <MacroBar label="Carbohidratos" value={t.c} goal={goal.c} />
         <MacroBar label="Grasas" value={t.f} goal={goal.f} />
         <p className="small">
-          {t.p < goal.p ? <>Te quedan <b>{fmt(goal.p - t.p)} g de proteína</b>.</> : <>Proteína cumplida.</>}{' '}
-          <span className="muted">Fruta y verdura: {fiveADay(entries)} de 5 raciones.</span>
+          {t.p < goal.p ? <>Te quedan <b>{fmt(goal.p - t.p)} g de proteína</b>.</> : <>Proteína cumplida.</>}
         </p>
         <div className="chips" role="group" aria-label="Tipo de día">
           {DAY_TYPES.map((d) => (
@@ -90,15 +92,16 @@ export default function Food() {
           <section key={m.key} className="section">
             <div className="section-head">
               <h2 className="h2">{m.label}</h2>
-              <span className="small muted">{items.length ? `${fmt(mt.kcal)} kcal · P ${fmt(mt.p)}` : ''}</span>
+              <span className="small muted">{items.length ? `${fmt(mt.kcal)} kcal` : ''}</span>
             </div>
+            {m.key !== 'picoteo' && <MealGoal target={targets[m.key as MainMeal]} got={mt} has={items.length > 0} />}
             {items.length > 0 && (
               <div className="list">
                 {items.map((e) => (
                   <button key={e.id} className="list-row" onClick={() => setEditing(e)}>
                     <div className="grow">
                       <div className="food-name">{e.name}</div>
-                      <div className="tiny muted">{fmt(e.g)} g · {fmt(e.kcal)} kcal · P {fmt(e.p)}</div>
+                      <div className="tiny muted">{fmt(e.g)} g · {fmt(e.kcal)} kcal · P {fmt(e.p)} · C {fmt(e.c)} · G {fmt(e.f)}</div>
                     </div>
                   </button>
                 ))}
@@ -269,6 +272,36 @@ export function Recipes() {
         ))}
         {!cat.recipes.length && <p className="small muted" style={{ padding: 16 }}>Aún no tienes recetas.</p>}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Lo que debería llevar el plato: proteína, carbohidrato y grasa.
+ * Tras entrenar, más carbohidrato y menos grasa (ver lib/mealPlan).
+ */
+function MealGoal({ target, got, has }: { target: MealTarget; got: { p: number; c: number; f: number }; has: boolean }) {
+  const lack = has ? missing(target, { kcal: 0, ...got }) : []
+  const cell = (k: 'p' | 'c' | 'f', label: string) => (
+    <span className={has && lack.includes(k) ? 'warn-text' : undefined}>
+      {label} <b className="num">{has ? `${fmt(got[k])}/` : ''}{fmt(target[k])}</b>
+    </span>
+  )
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      {target.after && (
+        <span className="tag" style={{ alignSelf: 'flex-start' }}>
+          Después de {target.after.kind === 'fuerza' ? 'entrenar' : target.after.label.toLowerCase()}: más carbohidrato, menos grasa
+        </span>
+      )}
+      <p className="small muted row" style={{ gap: 12, flexWrap: 'wrap' }}>
+        {cell('p', 'Prote')}{cell('c', 'Carbos')}{cell('f', 'Grasa')}<span>g</span>
+      </p>
+      {lack.length > 0 && (
+        <p className="tiny warn-text">
+          Le falta {lack.map((k) => MACRO_NAME[k]).join(' y ')}: {lack.map((k) => MACRO_EXAMPLES[k]).join('; ')}.
+        </p>
+      )}
     </div>
   )
 }

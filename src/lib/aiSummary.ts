@@ -1,7 +1,7 @@
 import { db, getSetting } from '../db'
 import type { Activity, DayType, FoodEntry } from '../types'
 import { ACTIVITY, pace } from './cardio'
-import { DAY_TYPE_LABEL, DAY_TYPES, dayDate, dayKey, dayTypeOf, fiveADay, MEAL_LABEL, MEALS, normalizeGoals, shiftDay, sum } from './nutrition'
+import { DAY_TYPE_LABEL, DAY_TYPES, dayDate, dayKey, dayTypeOf, MEAL_LABEL, MEALS, normalizeGoals, shiftDay, sum } from './nutrition'
 import { buildSummary } from './summary'
 
 const DAY = 86400000
@@ -65,8 +65,8 @@ export async function buildAiSummary(days = 14, notes = ''): Promise<string> {
 
   // Día a día
   out.push(`## Día a día (últimos ${days} días)`)
-  out.push('| Día | Tipo | kcal (objetivo) | P | C | G | Fruta+verdura (raciones de 80 g) | Creatina | Sueño (h, calidad 1-5) | Gimnasio | Cardio/deporte | Peso |')
-  out.push('|---|---|---|---|---|---|---|---|---|---|---|---|')
+  out.push('| Día | Tipo | kcal (objetivo) | P | C | G | Creatina | Sueño (h, calidad 1-5) | Gimnasio | Cardio/deporte | Peso |')
+  out.push('|---|---|---|---|---|---|---|---|---|---|---|')
   for (let i = 0; i < days; i++) {
     const day = shiftDay(from, i)
     const es = byDay.get(day) ?? []
@@ -75,7 +75,7 @@ export async function buildAiSummary(days = 14, notes = ''): Promise<string> {
     const card = (actByDay.get(day) ?? []).map((a) => `${ACTIVITY[a.type].label} ${r(a.minutes)}′${a.km ? ` ${r1(a.km)} km` : ''}`).join(', ')
     const kg = weights.filter((w) => dayKey(w.date) === day).map((w) => `${r1(w.kg)}${w.cond && w.cond !== 'normal' ? ` (${w.cond})` : ''}`).join(', ')
     const type = dayTypeOf({ manual: checkVal(day, 'tipo') as DayType | undefined, gym: !!gym, cardio: !!card })
-    const food = es.length ? `${r(t.kcal)} (${goals[type].kcal}) | ${r(t.p)} | ${r(t.c)} | ${r(t.f)} | ${fiveADay(es)}` : `sin apuntar (${goals[type].kcal}) | | | | `
+    const food = es.length ? `${r(t.kcal)} (${goals[type].kcal}) | ${r(t.p)} | ${r(t.c)} | ${r(t.f)}` : `sin apuntar (${goals[type].kcal}) | | | `
     const h = checkVal(day, 'sueno')
     const q = checkVal(day, 'sueno_calidad')
     const sleep = h != null ? `${h}${q != null ? `, ${q}` : ''}` : '—'

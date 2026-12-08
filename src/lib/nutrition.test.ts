@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BASE_FOODS } from '../data/foods'
-import { atwater, dayKey, dayTypeOf, fiveADay, recipeTotals, scale, searchFoods, shiftDay, BASE_LOGGABLE } from './nutrition'
+import { atwater, dayKey, dayTypeOf, recipeTotals, scale, searchFoods, shiftDay, BASE_LOGGABLE } from './nutrition'
 import { pace, riegel } from './cardio'
-import type { FoodEntry } from '../types'
 
 const chicken = BASE_FOODS.find((f) => f.name === 'Pechuga de pollo, cruda')!
 
@@ -28,10 +27,6 @@ describe('alimentación', () => {
     expect(dayTypeOf({ gym: true, cardio: true })).toBe('doble')
     expect(dayTypeOf({ gym: false, cardio: false })).toBe('descanso')
     expect(dayTypeOf({ manual: 'cardio', gym: true, cardio: false })).toBe('cardio')
-  })
-  it('5 al día: 80 g por ración', () => {
-    const e = (g: number, group: FoodEntry['group']) => ({ g, group }) as FoodEntry
-    expect(fiveADay([e(182, 'fruta'), e(100, 'verdura'), e(500, 'carne')])).toBe(3)
   })
   it('días locales', () => {
     expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01')
