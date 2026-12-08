@@ -65,8 +65,8 @@ export async function buildAiSummary(days = 14, notes = ''): Promise<string> {
 
   // Día a día
   out.push(`## Día a día (últimos ${days} días)`)
-  out.push('| Día | Tipo | kcal (objetivo) | P | C | G | Creatina | Sueño (h, calidad 1-5) | Gimnasio | Cardio/deporte | Peso |')
-  out.push('|---|---|---|---|---|---|---|---|---|---|---|')
+  out.push('| Día | Tipo | kcal (objetivo) | P | C | G | Creatina | Agua (L) | Sueño (h, calidad 1-5) | Gimnasio | Cardio/deporte | Peso |')
+  out.push('|---|---|---|---|---|---|---|---|---|---|---|---|')
   for (let i = 0; i < days; i++) {
     const day = shiftDay(from, i)
     const es = byDay.get(day) ?? []
@@ -79,7 +79,7 @@ export async function buildAiSummary(days = 14, notes = ''): Promise<string> {
     const h = checkVal(day, 'sueno')
     const q = checkVal(day, 'sueno_calidad')
     const sleep = h != null ? `${h}${q != null ? `, ${q}` : ''}` : '—'
-    out.push(`| ${dShort(day)} | ${DAY_TYPE_LABEL[type]} | ${food} | ${creatine.has(day) ? 'sí' : '—'} | ${sleep} | ${gym || '—'} | ${card || '—'} | ${kg || '—'} |`)
+    out.push(`| ${dShort(day)} | ${DAY_TYPE_LABEL[type]} | ${food} | ${creatine.has(day) ? 'sí' : '—'} | ${checkVal(day, 'agua') ? r1((checkVal(day, 'agua') as number) / 1000) : '—'} | ${sleep} | ${gym || '—'} | ${card || '—'} | ${kg || '—'} |`)
   }
   out.push('')
 

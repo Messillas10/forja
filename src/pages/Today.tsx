@@ -12,6 +12,10 @@ import { nextRoutine } from '../lib/routines'
 import { normalizeWeek, weekdayIdx, type DayPlan } from '../lib/week'
 
 const SLEEP_H = [5, 6, 6.5, 7, 7.5, 8, 8.5, 9]
+/** Su botella es de 1 L; un vaso en cada comida. */
+const BOTTLE_ML = 1000
+const GLASS_ML = 250
+const litres = (ml: number) => (ml / 1000).toLocaleString('es', { maximumFractionDigits: 2 })
 
 /** Pantalla de inicio: lo siguiente que toca, en grande, y el día entero como una línea temporal. */
 export default function Today() {
@@ -77,6 +81,14 @@ export default function Today() {
     const id = `${day}:${key}`
     if (checks.get(key)?.value === value) await db.checks.delete(id)
     else await db.checks.put({ id, day, key, value, at: Date.now() })
+  }
+  // Agua: más los días de entreno (se suda más). 2 L de bebida ≈ referencia EFSA de ~2,5 L totales con la comida.
+  const water = (checks.get('agua')?.value as number | undefined) ?? 0
+  const waterGoal = wantGym || wantCardio || gymDone.length > 0 || ctx.acts.length > 0 ? 2500 : 2000
+  async function addWater(ml: number) {
+    const v = Math.max(0, water + ml)
+    if (!v) await db.checks.delete(`${day}:agua`)
+    else await db.checks.put({ id: `${day}:agua`, day, key: 'agua', value: v, at: Date.now() })
   }
   async function start() {
     await startWorkout(data!.next)
@@ -171,6 +183,14 @@ export default function Today() {
             {sleep != null && sleep < 7 && <p className="small warn-text">Menos de 7 h: hoy prioriza recuperar (siesta corta, acostarte antes) antes que meter más carga.</p>}
           </Step>
           <Step icon="pill" done={has('creatina')} title="Creatina" detail="4 g, con el desayuno" onToggle={() => toggleCheck(day, 'creatina')} />
+          <Step icon="drop" done={water >= waterGoal} title="Agua" detail={`${litres(water)} de ${litres(waterGoal)} L`}>
+            <div className="chips" role="group" aria-label="Apuntar agua">
+              <button className="chip" onClick={() => addWater(BOTTLE_ML)}>+ Botella (1 L)</button>
+              <button className="chip" onClick={() => addWater(GLASS_ML)}>+ Vaso</button>
+              {water > 0 && <button className="chip" onClick={() => addWater(-GLASS_ML)} aria-label="Quitar un vaso">−</button>}
+            </div>
+            {water < waterGoal && <p className="tiny muted">Botella 1: de clase al gimnasio. Botella 2: del gimnasio a la noche. Un vaso en cada comida.</p>}
+          </Step>
           {(wantGym || data.active || gymDone.length > 0) && (
             <Step icon="train" done={gymDone.length > 0} title="Fuerza" to="/fuerza"
               detail={data.active ? `En curso: ${data.active.name}` : gymDone.map((w) => `Hecho: ${w.name}`).join(', ') || (data.next ? `Toca ${data.next.name}` : 'Crea una rutina')} />
