@@ -56,7 +56,7 @@ export default function Home() {
           </>
         ) : next ? (
           <>
-            <p className="h2 muted">Te toca</p>
+            <p className="h2 muted">Siguiente rutina</p>
             <h1 className="display hero-name">{next.name}</h1>
             <p className="small muted">{next.exercises.map((e) => names.get(e.exerciseId) ?? e.exerciseId).join(', ')}</p>
             <button className="btn primary lg block-w" onClick={() => start(next)}>

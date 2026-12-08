@@ -1,6 +1,10 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { fmtKg } from '../components/ui'
-import { exportAll, importAll } from '../db'
+import { exportAll, getSetting, importAll, setSetting } from '../db'
+import { ACTIVITY } from '../lib/cardio'
+import { DEFAULT_WEEK, normalizeWeek, WEEKDAYS, type DayPlan } from '../lib/week'
+import type { ActivityType } from '../types'
 import { inol, ONE_RM_FORMULAS, oneRm, oneRmConsensus, platesPerSide, rpePercent, RPE_VALUES, type OneRmFormula } from '../lib/formulas'
 import { getTheme, setTheme, type ThemePref } from '../lib/theme'
 
@@ -8,6 +12,7 @@ export default function Tools() {
   return (
     <div className="page">
       <h1 className="display title">Herramientas</h1>
+      <WeekEditor />
       <PlateCalc />
       <OneRmCalc />
       <RpeTable />
@@ -187,6 +192,47 @@ function ThemeSwitch() {
           <button key={v} className={pref === v ? 'on' : undefined} aria-pressed={pref === v} onClick={() => { setPref(v); setTheme(v) }}>{l}</button>
         ))}
       </div>
+    </section>
+  )
+}
+
+const KIND_LABEL: Record<DayPlan['kind'], string> = { fuerza: 'Fuerza', cardio: 'Cardio', descanso: 'Descanso' }
+const CARDIO_TYPES = Object.keys(ACTIVITY) as ActivityType[]
+
+/** Semana tipo: decide qué enseña «Hoy» cada día (fuerza, cardio o descanso). */
+function WeekEditor() {
+  const week = useLiveQuery(async () => normalizeWeek(await getSetting<unknown>('semana', null)))
+  if (!week) return null
+  const save = (i: number, d: DayPlan) => setSetting('semana', week.map((x, j) => (j === i ? d : x)))
+  return (
+    <section className="block">
+      <h2 className="h2">Tu semana</h2>
+      <p className="tiny muted">Lo que sale en «Hoy». En los días de fuerza toca la siguiente rutina de la rotación (A → B → C).</p>
+      <div className="stack">
+        {week.map((d, i) => (
+          <div key={i} className="stack" style={{ gap: 6 }}>
+            <div className="row between" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <b className="small">{WEEKDAYS[i]}</b>
+              <div className="segmented" role="group" aria-label={`Qué toca el ${WEEKDAYS[i].toLowerCase()}`}>
+                {(['fuerza', 'cardio', 'descanso'] as const).map((k) => (
+                  <button key={k} className={d.kind === k ? 'on' : undefined} aria-pressed={d.kind === k}
+                    onClick={() => save(i, k === 'cardio' ? { kind: k, act: d.act ?? 'carrera', label: d.label } : { kind: k, label: k === 'descanso' ? d.label : undefined })}>{KIND_LABEL[k]}</button>
+                ))}
+              </div>
+            </div>
+            {d.kind === 'cardio' && (
+              <div className="row" style={{ gap: 8 }}>
+                <select className="field" style={{ width: 'auto', flex: '0 0 auto' }} value={d.act ?? 'carrera'} onChange={(e) => save(i, { ...d, act: e.target.value as ActivityType })} aria-label="Actividad">
+                  {CARDIO_TYPES.map((t) => <option key={t} value={t}>{ACTIVITY[t].label}</option>)}
+                </select>
+                <input className="field" style={{ flex: 1, minWidth: 0 }} placeholder="Detalle, p. ej. suave 30-40 min" defaultValue={d.label ?? ''}
+                  onBlur={(e) => e.target.value.trim() !== (d.label ?? '') && save(i, { ...d, label: e.target.value.trim() || undefined })} aria-label="Detalle" />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <button className="btn quiet sm" onClick={() => setSetting('semana', DEFAULT_WEEK)}>Volver a la semana del plan</button>
     </section>
   )
 }

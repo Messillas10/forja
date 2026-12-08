@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '../components/icons'
 import { Figure, Sheet } from '../components/ui'
 import { db } from '../db'
@@ -20,7 +21,11 @@ function mondayOf(t: number) {
 /** Pestaña Cardio: carrera, fútbol, bici… apuntado a mano o importado de un GPX. */
 export default function Cardio() {
   const acts = useLiveQuery(() => db.activities.orderBy('startedAt').reverse().toArray())
-  const [editing, setEditing] = useState<Partial<Activity> | null>(null)
+  // Desde «Hoy» se llega con la actividad del día para apuntarla directamente.
+  const nueva = (useLocation().state as { nueva?: ActivityType } | null)?.nueva
+  const navigate = useNavigate()
+  useEffect(() => { if (nueva) navigate('/cardio', { replace: true, state: null }) }, [nueva, navigate])
+  const [editing, setEditing] = useState<Partial<Activity> | null>(nueva ? { type: nueva, startedAt: Date.now(), source: 'manual' } : null)
   const [msg, setMsg] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   if (!acts) return null
@@ -121,12 +126,32 @@ const toLocalInput = (t: number) => {
 
 function ActivitySheet({ initial, onClose }: { initial: Partial<Activity>; onClose: () => void }) {
   const [a, setA] = useState<Partial<Activity>>(initial)
-  const [min, setMin] = useState(String(initial.minutes ?? ''))
-  const [km, setKm] = useState(initial.km != null ? String(initial.km) : '')
-  const ok = Number(min) > 0 && a.type
+  const [min, setMin] = useState(initial.minutes != null ? String(Math.round(initial.minutes * 10) / 10).replace('.', ',') : '')
+  const [km, setKm] = useState(initial.km != null ? String(initial.km).replace('.', ',') : '')
+  const [rhythm, setRhythm] = useState(pace({ minutes: initial.minutes ?? 0, km: initial.km }) ?? '')
+  const minutes = toNum(min)
+  const kms = toNum(km)
+  // Minutos, km y ritmo van enlazados: con dos de ellos se calcula el tercero.
+  function onMin(v: string) {
+    setMin(v)
+    if (kms) setRhythm(pace({ minutes: toNum(v), km: kms }) ?? '')
+  }
+  function onKm(v: string) {
+    setKm(v)
+    const k = toNum(v)
+    const r = parsePace(rhythm)
+    if (k && r && !minutes) setMin(fmtDec(r * k))
+    else if (k && minutes) setRhythm(pace({ minutes, km: k }) ?? '')
+  }
+  function onRhythm(v: string) {
+    setRhythm(v)
+    const r = parsePace(v)
+    if (r && kms) setMin(fmtDec(r * kms))
+  }
+  const ok = minutes > 0 && a.type
   async function save() {
     const data: Activity = {
-      type: a.type!, startedAt: a.startedAt ?? Date.now(), minutes: Number(min), km: Number(km.replace(',', '.')) || undefined,
+      type: a.type!, startedAt: a.startedAt ?? Date.now(), minutes, km: kms || undefined,
       rpe: a.rpe, notes: a.notes?.trim() || undefined, elevGain: a.elevGain, source: a.source ?? 'manual',
     }
     if (a.id) await db.activities.update(a.id, data)
@@ -145,15 +170,22 @@ function ActivitySheet({ initial, onClose }: { initial: Partial<Activity>; onClo
       <div className="grid2">
         <label className="stack tiny muted">
           Minutos
-          <input className="field num" inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value)} />
+          <input className="field num" inputMode="decimal" value={min} onChange={(e) => onMin(e.target.value)} />
         </label>
         {a.type && ACTIVITY[a.type].distance && (
           <label className="stack tiny muted">
             Kilómetros
-            <input className="field num" inputMode="decimal" value={km} onChange={(e) => setKm(e.target.value)} />
+            <input className="field num" inputMode="decimal" value={km} onChange={(e) => onKm(e.target.value)} />
           </label>
         )}
       </div>
+      {a.type && ACTIVITY[a.type].distance && (
+        <label className="stack tiny muted">
+          Ritmo medio, min/km
+          <input className="field num" inputMode="decimal" placeholder="6:30" value={rhythm} onChange={(e) => onRhythm(e.target.value)} />
+          <span>Escribe dos de los tres (minutos, km, ritmo) y el tercero se calcula solo.</span>
+        </label>
+      )}
       <div className="stack tiny muted">
         Esfuerzo (RPE 1-10): 1-4 suave, conversación fácil · 5-6 moderado · 7-10 duro
         <div className="chips">
@@ -168,4 +200,15 @@ function ActivitySheet({ initial, onClose }: { initial: Partial<Activity>; onClo
       {a.id && <button className="btn danger block-w" onClick={async () => { if (confirm('¿Borrar la actividad?')) { await db.activities.delete(a.id!); onClose() } }}><Icon name="trash" />Borrar</button>}
     </Sheet>
   )
+}
+
+const toNum = (v: string) => Number(v.replace(',', '.')) || 0
+const fmtDec = (m: number) => String(Math.round(m * 10) / 10).replace('.', ',')
+
+/** «6:30» o «6,5» → minutos por km. */
+function parsePace(v: string): number | null {
+  const m = v.trim().match(/^(\d{1,2})[:'](\d{1,2})$/)
+  if (m) return Number(m[2]) < 60 ? Number(m[1]) + Number(m[2]) / 60 : null
+  const n = toNum(v)
+  return n > 0 && n < 30 ? n : null
 }
