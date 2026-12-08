@@ -6,6 +6,7 @@ import { Icon } from '../components/icons'
 import { cap, Sheet, TopBar } from '../components/ui'
 import { db, setSetting } from '../db'
 import { loadDayContext, setDayType } from '../lib/day'
+import { comboCount, mealIdea } from '../lib/mealIdea'
 import { MACRO_EXAMPLES, MACRO_NAME, missing, planMeals, sessionsOf, type MainMeal, type MealTarget } from '../lib/mealPlan'
 import {
   DAY_TYPE_LABEL, DAY_TYPES, dayDate, dayKey, entryFor, fmt, MEAL_LABEL, MEALS, resolveFood, shiftDay, sum, type Loggable,
@@ -94,7 +95,7 @@ export default function Food() {
               <h2 className="h2">{m.label}</h2>
               <span className="small muted">{items.length ? `${fmt(mt.kcal)} kcal` : ''}</span>
             </div>
-            {m.key !== 'picoteo' && <MealGoal target={targets[m.key as MainMeal]} got={mt} has={items.length > 0} />}
+            {m.key !== 'picoteo' && <MealGoal meal={m.key as MainMeal} day={day} target={targets[m.key as MainMeal]} got={mt} has={items.length > 0} />}
             {items.length > 0 && (
               <div className="list">
                 {items.map((e) => (
@@ -280,8 +281,12 @@ export function Recipes() {
  * Lo que debería llevar el plato: proteína, carbohidrato y grasa.
  * Tras entrenar, más carbohidrato y menos grasa (ver lib/mealPlan).
  */
-function MealGoal({ target, got, has }: { target: MealTarget; got: { p: number; c: number; f: number }; has: boolean }) {
+function MealGoal({ meal, day, target, got, has }: { meal: MainMeal; day: string; target: MealTarget; got: { p: number; c: number; f: number }; has: boolean }) {
+  const [variant, setVariant] = useState(0)
   const lack = has ? missing(target, { kcal: 0, ...got }) : []
+  const need = { kcal: 0, p: Math.max(0, target.p - got.p), c: Math.max(0, target.c - got.c), f: Math.max(0, target.f - got.f) }
+  // Plato vacío: propuesta entera. Plato empezado: solo si le falta algún macro.
+  const idea = !has || lack.length ? mealIdea(meal, need, variant) : null
   const cell = (k: 'p' | 'c' | 'f', label: string) => (
     <span className={has && lack.includes(k) ? 'warn-text' : undefined}>
       {label} <b className="num">{has ? `${fmt(got[k])}/` : ''}{fmt(target[k])}</b>
@@ -297,10 +302,23 @@ function MealGoal({ target, got, has }: { target: MealTarget; got: { p: number; 
       <p className="small muted row" style={{ gap: 12, flexWrap: 'wrap' }}>
         {cell('p', 'Prote')}{cell('c', 'Carbos')}{cell('f', 'Grasa')}<span>g</span>
       </p>
-      {lack.length > 0 && (
+      {lack.length > 0 && !idea && (
         <p className="tiny warn-text">
           Le falta {lack.map((k) => MACRO_NAME[k]).join(' y ')}: {lack.map((k) => MACRO_EXAMPLES[k]).join('; ')}.
         </p>
+      )}
+      {idea && (
+        <div className="idea">
+          <p className="small"><span className="muted">{has ? `Le falta ${lack.map((k) => MACRO_NAME[k]).join(' y ')}. Añade: ` : 'Idea: '}</span>{idea.items.map((i) => i.text).join(' + ')}</p>
+          <div className="row between" style={{ gap: 8 }}>
+            <span className="tiny muted">≈ P {fmt(idea.total.p)} · C {fmt(idea.total.c)} · G {fmt(idea.total.f)} g</span>
+            <span className="row" style={{ gap: 6 }}>
+              {comboCount(meal) > 1 && <button className="btn quiet sm" onClick={() => setVariant(variant + 1)}>Otra</button>}
+              <button className="btn outline sm" onClick={() => db.entries.bulkAdd(idea.items.map((i) => entryFor(i.food, i.g, day, meal)))}><Icon name="plus" />Apuntar</button>
+            </span>
+          </div>
+          {idea.extraC > 25 && <p className="tiny muted">Quedan {fmt(idea.extraC)} g de carbohidrato sin cubrir: pásalos a otra comida o a un picoteo.</p>}
+        </div>
       )}
     </div>
   )

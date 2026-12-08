@@ -63,7 +63,7 @@ function weights(post: Map<MainMeal, Session>) {
   for (const m of MAIN_MEALS) {
     const s = post.get(m)
     p[m] = 1
-    c[m] = BASE[m] * (s ? (s.kind === 'cardio' ? 2 : 1.6) : 1)
+    c[m] = BASE[m] * (s ? (s.kind === 'cardio' ? 1.6 : 1.3) : 1)
     f[m] = BASE[m] * (s ? 0.5 : 1)
   }
   return { p, c, f }

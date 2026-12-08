@@ -477,3 +477,13 @@ a.block { color: inherit; }
 .step-body .chips { margin: 0 -16px 0 0; padding: 0 16px 2px 0; }
 /* Sin retraso de doble toque en botones y enlaces (móvil). */
 button, a, .chip { touch-action: manipulation; }
+
+/* Propuesta de plato en cada comida: discreta, que no compita con lo apuntado. */
+.idea {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px dashed var(--rule);
+  border-radius: var(--r-md);
+}
