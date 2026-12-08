@@ -27,3 +27,15 @@ describe('rotación torso / pierna con full body extra', () => {
     expect(nextRoutine([R(9, 'Push'), R(8, 'Pull')], [], MON)?.name).toBe('Pull')
   })
 })
+
+import { DEFAULT_WEEK, normalizeWeek } from './week'
+describe('semana tipo', () => {
+  it('la semana por defecto antigua guardada pasa a la nueva', () => {
+    const old = [{ kind: 'fuerza' }, { kind: 'cardio', act: 'carrera', label: 'Carrera suave 30-40 min' }, { kind: 'fuerza' }, { kind: 'fuerza' }, { kind: 'descanso', label: 'Descanso o movilidad' }, { kind: 'cardio', act: 'futbol', label: 'Fútbol' }, { kind: 'descanso' }]
+    expect(normalizeWeek(old)).toBe(DEFAULT_WEEK)
+  })
+  it('una semana personalizada se respeta', () => {
+    const mine = DEFAULT_WEEK.map((d, i) => (i === 3 ? { kind: 'fuerza' as const } : d))
+    expect(normalizeWeek(mine)).toBe(mine)
+  })
+})
