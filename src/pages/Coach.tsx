@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Icon } from '../components/icons'
 import { TopBar } from '../components/ui'
 import { db } from '../db'
-import { decodeRoutines } from '../lib/routineShare'
+import { decodeRoutinePack } from '../lib/routineShare'
 import { buildSummary } from '../lib/summary'
 import type { Routine } from '../types'
 
@@ -117,15 +117,20 @@ export function ImportRoutines() {
   const [routines, setRoutines] = useState<Pick<Routine, 'name' | 'exercises'>[] | null>(null)
   const [error, setError] = useState('')
   const [replace, setReplace] = useState(true)
+  const [full, setFull] = useState(false)
+  const [prune, setPrune] = useState(true)
   const exercises = useLiveQuery(() => db.exercises.toArray().then((l) => new Map(l.map((e) => [e.id, e.name]))))
+  const current = useLiveQuery(() => db.routines.toArray())
 
   useEffect(() => {
-    decodeRoutines(code ?? '').then(setRoutines).catch(() => setError('Este enlace no es válido o está cortado. Pide al entrenador que lo genere de nuevo.'))
+    decodeRoutinePack(code ?? '').then((p) => { setRoutines(p.routines); setFull(p.full) }).catch(() => setError('Este enlace no es válido o está cortado. Pide al entrenador que lo genere de nuevo.'))
   }, [code])
 
   async function doImport() {
     if (!routines || !exercises) return
     await db.transaction('rw', db.routines, async () => {
+      // El historial guarda el nombre de cada entreno, así que borrar una rutina no toca lo ya hecho.
+      if (full && prune) await db.routines.bulkDelete(obsolete.map((r) => r.id!))
       for (const r of routines) {
         const clean = { ...r, exercises: r.exercises.filter((e) => exercises.has(e.exerciseId)) }
         const existing = replace ? await db.routines.where('name').equals(r.name).first() : undefined
@@ -137,7 +142,8 @@ export function ImportRoutines() {
   }
 
   if (error) return <div className="page"><TopBar back="/" /><div className="empty"><h1 className="display title">Enlace no válido</h1><p>{error}</p></div></div>
-  if (!routines || !exercises) return null
+  if (!routines || !exercises || !current) return null
+  const obsolete = full ? current.filter((c) => !routines.some((r) => r.name === c.name)) : []
   const unknown = routines.flatMap((r) => r.exercises).filter((e) => !exercises.has(e.exerciseId))
 
   return (
@@ -170,6 +176,12 @@ export function ImportRoutines() {
         <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} style={{ width: 20, height: 20, accentColor: 'var(--ember)' }} />
         Sustituir las rutinas que se llamen igual
       </label>
+      {obsolete.length > 0 && (
+        <label className="row small" style={{ gap: 10 }}>
+          <input type="checkbox" checked={prune} onChange={(e) => setPrune(e.target.checked)} style={{ width: 20, height: 20, accentColor: 'var(--ember)' }} />
+          <span>Quitar las que ya no están en el plan: {obsolete.map((r) => r.name).join(', ')}. Tu historial no se toca.</span>
+        </label>
+      )}
       <button className="btn primary lg block-w" onClick={doImport}>Importar {routines.length} {routines.length === 1 ? 'rutina' : 'rutinas'}</button>
     </div>
   )

@@ -8,6 +8,8 @@ import type { Routine, RoutineExercise } from '../types'
 export interface SharedRoutines {
   v: 1
   r: { n: string; e: [string, number, number, number, number | null, number][] }[]
+  /** 1 = es el plan completo: las rutinas que no vengan en él sobran. */
+  x?: 1
 }
 
 const b64url = {
@@ -40,12 +42,17 @@ export async function encodeRoutines(routines: Pick<Routine, 'name' | 'exercises
 }
 
 export async function decodeRoutines(code: string): Promise<Pick<Routine, 'name' | 'exercises'>[]> {
+  return (await decodeRoutinePack(code)).routines
+}
+
+/** Como decodeRoutines, pero dice además si el enlace trae el plan completo. */
+export async function decodeRoutinePack(code: string): Promise<{ routines: Pick<Routine, 'name' | 'exercises'>[]; full: boolean }> {
   // Acepta el código suelto o el enlace completo.
   const clean = decodeURIComponent(code.trim().split('/importar/').pop()!.split(/[?\s]/)[0])
   const raw = await pipe(b64url.decode(clean), new DecompressionStream('deflate-raw'))
   const data = JSON.parse(new TextDecoder().decode(raw)) as SharedRoutines
   if (data.v !== 1 || !Array.isArray(data.r)) throw new Error('Formato de rutina no reconocido')
-  return data.r.map((r) => ({
+  const routines = data.r.map((r) => ({
     name: String(r.n),
     exercises: r.e.map(
       ([exerciseId, sets, repMin, repMax, rpe, restSec]): RoutineExercise => ({
@@ -58,6 +65,7 @@ export async function decodeRoutines(code: string): Promise<Pick<Routine, 'name'
       }),
     ),
   }))
+  return { routines, full: data.x === 1 }
 }
 
 /** Texto libre (p. ej. el plan del entrenador) por enlace, con el mismo formato: deflate-raw → base64url. */
